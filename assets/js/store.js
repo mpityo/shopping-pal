@@ -7,7 +7,7 @@
  */
 import { CATALOG, DEFAULT_PEOPLE } from './data/catalog.js';
 import { DEPARTMENTS } from './data/departments.js';
-import { normalize } from './util.js';
+import { normalize, localDate } from './util.js';
 
 const KEY = 'shopping-pal.v1';
 const listeners = new Set();
@@ -89,17 +89,33 @@ function load() {
   }
 }
 
-function persist() {
+/** Set when the last save to this phone failed, so the app can say so. */
+let saveError = null;
+
+/** Returns false when the phone refused the save (usually: storage full). */
+export function persist() {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
+    saveError = null;
+    return true;
   } catch (err) {
-    console.warn('Could not save to localStorage', err);
+    saveError = { name: err?.name || 'Error', at: Date.now() };
+    return false;
   }
+}
+
+export function saveStatus() {
+  return { ok: !saveError, error: saveError };
 }
 
 function emit() {
   persist();
   for (const fn of listeners) fn(state);
+}
+
+/** Test-only: swap state without touching storage or listeners. */
+export function _resetForTests(next = defaultState()) {
+  state = next;
 }
 
 export function subscribe(fn) {
@@ -242,7 +258,7 @@ export function finishTrip(date = new Date()) {
   if (!bought.length) return null;
   const trip = {
     id: `trip-${date.getTime()}`,
-    date: date.toISOString().slice(0, 10),
+    date: localDate(date),
     items: bought.map((e) => ({
       id: e.id,
       name: e.name,
@@ -608,7 +624,7 @@ export function removePerson(id) {
 export function addManualDeal(deal) {
   state.manualDeals.push({
     id: `manual-${Date.now()}`,
-    added: new Date().toISOString().slice(0, 10),
+    added: localDate(),
     ...deal,
   });
   emit();
@@ -630,37 +646,142 @@ export function exportData() {
   return JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2);
 }
 
-export function importData(json, { merge = false } = {}) {
-  const incoming = JSON.parse(json);
-  if (typeof incoming !== 'object' || incoming === null) {
-    throw new Error('That file does not look like a Shopping Pal backup.');
+const PREV_KEY = 'shopping-pal.v1.prev';
+
+/**
+ * Check a backup before anything is replaced. Returns the cleaned state, or
+ * an error a person can act on. Malformed trips are dropped and counted
+ * rather than failing the whole file, since trips are the history.
+ */
+export function validateBackup(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { ok: false, error: 'That file is not a Shopping Pal backup (it is not valid JSON).' };
   }
-  if (merge) {
-    const seen = new Set(state.trips.map((t) => t.id));
-    const trips = [
-      ...state.trips,
-      ...(incoming.trips || []).filter((t) => !seen.has(t.id)),
-    ].sort((a, b) => a.date.localeCompare(b.date));
-    state = {
-      ...state,
-      ...incoming,
-      list: { ...state.list, ...(incoming.list || {}) },
-      overrides: { ...state.overrides, ...(incoming.overrides || {}) },
-      customs: [...state.customs, ...(incoming.customs || [])].filter(
-        (c, i, arr) => arr.findIndex((o) => o.id === c.id) === i,
-      ),
-      trips,
-      prefs: { ...state.prefs, ...(incoming.prefs || {}) },
-    };
-  } else {
-    state = { ...defaultState(), ...incoming };
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return { ok: false, error: 'That file is not a Shopping Pal backup.' };
+  }
+  const known = Object.keys(defaultState());
+  if (!known.some((k) => k !== 'version' && k !== 'prefs' && k in data)) {
+    return { ok: false, error: 'That file does not contain a shopping list, catalog or trips.' };
+  }
+  const { exportedAt = null, ...rest } = data;
+  const cleaned = {};
+  const base = defaultState();
+  for (const key of known) {
+    if (!(key in rest)) continue;
+    const want = base[key];
+    const got = rest[key];
+    const sameShape = Array.isArray(want)
+      ? Array.isArray(got)
+      : typeof want === 'object' && want !== null
+        ? got && typeof got === 'object' && !Array.isArray(got)
+        : typeof got === typeof want;
+    if (sameShape) cleaned[key] = got;
+  }
+  if (!Object.keys(cleaned).some((k) => k !== 'version' && k !== 'prefs')) {
+    return { ok: false, error: 'That backup is damaged: nothing in it could be read.' };
+  }
+  let dropped = 0;
+  if (cleaned.trips) {
+    const before = cleaned.trips.length;
+    cleaned.trips = cleaned.trips.filter(
+      (t) =>
+        t && typeof t.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.date ?? '') && Array.isArray(t.items),
+    );
+    dropped = before - cleaned.trips.length;
+  }
+  const trips = cleaned.trips ?? [];
+  return {
+    ok: true,
+    state: cleaned,
+    summary: {
+      trips: trips.length,
+      lastTrip: trips.map((t) => t.date).sort().at(-1) ?? null,
+      listItems: Object.keys(cleaned.list ?? {}).length,
+      exportedAt,
+      dropped,
+    },
+  };
+}
+
+/** What is on this phone now, in the same terms as a backup summary. */
+export function currentSummary() {
+  return {
+    trips: state.trips.length,
+    lastTrip: state.trips.at(-1)?.date ?? null,
+    listItems: Object.keys(state.list).length,
+  };
+}
+
+/** Keep the state about to be replaced, so the replace can be undone. */
+function keepPrevious() {
+  try {
+    localStorage.setItem(PREV_KEY, JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function hasPrevious() {
+  try {
+    return Boolean(localStorage.getItem(PREV_KEY));
+  } catch {
+    return false;
+  }
+}
+
+export function restorePrevious() {
+  let prev;
+  try {
+    prev = JSON.parse(localStorage.getItem(PREV_KEY) || 'null');
+  } catch {
+    prev = null;
+  }
+  if (!prev) return false;
+  state = { ...defaultState(), ...prev, prefs: { ...defaultState().prefs, ...(prev.prefs || {}) } };
+  try {
+    localStorage.removeItem(PREV_KEY);
+  } catch {
+    /* nothing to clean up */
   }
   emit();
+  return true;
+}
+
+/**
+ * Apply a backup. "Merge" adds what the backup has and this phone does not,
+ * and never overwrites anything here; "replace" swaps everything, keeping
+ * the old state for one undo. Returns whether the undo copy was kept.
+ */
+export function importData(text, { merge = false } = {}) {
+  const result = validateBackup(text);
+  if (!result.ok) throw new Error(result.error);
+  const incoming = result.state;
+  const undoKept = keepPrevious();
+  if (merge) {
+    mergeShared(
+      Object.fromEntries(SHARED_FIELDS.filter((k) => k in incoming).map((k) => [k, incoming[k]])),
+    );
+  } else {
+    state = {
+      ...defaultState(),
+      ...incoming,
+      prefs: { ...defaultState().prefs, ...(incoming.prefs || {}) },
+    };
+    emit();
+  }
+  return { undoKept, summary: result.summary };
 }
 
 export function resetEverything() {
+  const undoKept = keepPrevious();
   state = defaultState();
   emit();
+  return { undoKept };
 }
 
 // ── Shared-vault sync ────────────────────────────────────────────────────

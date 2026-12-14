@@ -2,6 +2,7 @@
  * Trend maths. Everything here is derived from completed trips — no trips,
  * no numbers, and the views say so rather than inventing a baseline.
  */
+import { localDate } from './util.js';
 
 const DAY = 86_400_000;
 
@@ -10,7 +11,7 @@ export function daysBetween(a, b) {
 }
 
 export function today() {
-  return new Date().toISOString().slice(0, 10);
+  return localDate();
 }
 
 /**

@@ -1,4 +1,4 @@
-import { h, pluralize, modal, toast } from '../util.js';
+import { h, pluralize, modal, toast, localDate } from '../util.js';
 import * as store from '../store.js';
 import { departmentName } from '../data/departments.js';
 import { openImporter, aliasManager } from './receipts.js';
@@ -942,8 +942,8 @@ function backfill(ctx) {
   const dateInput = h('input', {
     type: 'date',
     id: 'backfill-date',
-    value: new Date().toISOString().slice(0, 10),
-    max: new Date().toISOString().slice(0, 10),
+    value: localDate(),
+    max: localDate(),
   });
   const search = h('input', {
     type: 'search',

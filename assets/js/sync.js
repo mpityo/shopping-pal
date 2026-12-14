@@ -65,6 +65,8 @@ function defaults() {
     token: null,
     tokenInVault: false,
     lastSync: null,
+    /** Local edits not yet saved to the shared file; survives the app closing. */
+    dirty: false,
   };
 }
 
@@ -382,8 +384,23 @@ export async function rotateKey() {
   return inviteLink();
 }
 
+/**
+ * Edits made just before the phone locked never got their delayed save, and
+ * a pull deliberately does not push. Send them now rather than waiting for
+ * the next edit, which may be days away.
+ */
+function pushLeftovers() {
+  if (config.dirty && writeToken() && !status.pending) push();
+}
+
 /** Pull the latest shared state and merge it in. */
 export async function pull({ quiet = false } = {}) {
+  const ok = await pullOnly({ quiet });
+  if (ok) pushLeftovers();
+  return ok;
+}
+
+async function pullOnly({ quiet = false } = {}) {
   if (!config.enabled || !session.key) return false;
   if (!quiet) setStatus('syncing', 'Checking for changes…');
 
@@ -447,6 +464,7 @@ export async function push({ attempt = 0 } = {}) {
     lastVault = sealed;
     lastSha = result.sha;
     config.lastSync = new Date().toISOString();
+    config.dirty = false;
     status.lastSync = config.lastSync;
     saveConfig();
     setStatus('ok', 'Saved');
@@ -462,6 +480,10 @@ export function schedulePush() {
   if (applyingRemote) return;
   if (!config.enabled || !session.key || !writeToken()) return;
   status.pending = true;
+  if (!config.dirty) {
+    config.dirty = true;
+    saveConfig();
+  }
   clearTimeout(pushTimer);
   // Every save is a commit, so batch generously — checking a dozen items off
   // in an aisle should be one commit, not a dozen.
@@ -521,9 +543,21 @@ function startPolling() {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && config.enabled && session.key) {
+  if (!config.enabled || !session.key) return;
+  if (document.visibilityState === 'visible') {
     pull({ quiet: true });
+  } else if (status.pending) {
+    // Going to the background: save now instead of in five seconds, which a
+    // locked phone may never reach.
+    clearTimeout(pushTimer);
+    status.pending = false;
+    push();
   }
+});
+
+// Back in signal after an aisle with none: send what was queued.
+window.addEventListener('online', () => {
+  if (config.enabled && session.key) pull({ quiet: true });
 });
 
 /** Resume a session that was set up earlier on this device. */

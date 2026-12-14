@@ -2,8 +2,17 @@
  * Offline support. Grocery stores eat mobile signal, so the app shell is
  * cached up front and served cache-first; the BOGO feed is network-first so a
  * fresh ad wins when there is signal, with the cached copy as the fallback.
+ *
+ * Every file of one deploy is cached together, under a name that carries the
+ * deploy's commit (stamped in by the Pages workflow), and served only from
+ * that set. Refreshing files one at a time could run a new app.js against an
+ * old store.js after an update. A new deploy installs alongside, waits, and
+ * the page offers a reload; it then swaps in whole.
  */
-const VERSION = 'shopping-pal-v4';
+const BUILD = '__BUILD__';
+const VERSION = `shopping-pal-${BUILD}`;
+/** An unstamped copy is local development: always fetch fresh files. */
+const DEV = BUILD.startsWith('__');
 /** Where a shared receipt is parked between the POST and the page load. */
 const SHARE_CACHE = 'shopping-pal-shared';
 const SHELL = [
@@ -40,8 +49,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(VERSION)
-      .then((cache) => cache.addAll(SHELL.map((path) => new URL(path, self.registration.scope).href)))
-      .then(() => self.skipWaiting()),
+      .then((cache) => cache.addAll(SHELL.map((path) => new URL(path, self.registration.scope).href))),
   );
 });
 
@@ -91,14 +99,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  event.respondWith(staleWhileRevalidate(event, request));
+  event.respondWith(DEV ? networkFirst(request) : cacheFirst(request));
 });
 
-/**
- * Serve from cache for speed, then refresh the entry in the background so the
- * next load picks up a new deploy. Plain cache-first would pin phones to
- * whatever was cached the first time until this file's VERSION changed.
- */
+/** The page asks for this when the person taps Reload on "update ready". */
+self.addEventListener('message', (event) => {
+  if (event.data === 'skip-waiting') self.skipWaiting();
+});
+
 async function receiveShare(event) {
   const scope = self.registration.scope;
   let ticket = null;
@@ -142,37 +150,22 @@ async function receiveShare(event) {
   return Response.redirect(target.href, 303);
 }
 
-async function staleWhileRevalidate(event, request) {
-  const cached = await caches.match(request, { ignoreSearch: true });
-  if (cached) {
-    event.waitUntil(
-      fetch(request)
-        .then(async (response) => {
-          if (response.ok) {
-            const cache = await caches.open(VERSION);
-            await cache.put(request, response.clone());
-          }
-        })
-        .catch(() => {
-          /* offline — the cached copy is still correct to serve */
-        }),
-    );
-    return cached;
-  }
+/** Serve this deploy's copy; fetch (and keep) anything it did not cache. */
+async function cacheFirst(request) {
+  const cache = await caches.open(VERSION);
+  const cached = await cache.match(request, { ignoreSearch: true });
+  if (cached) return cached;
   try {
     const response = await fetch(request);
-    if (response.ok) {
-      const cache = await caches.open(VERSION);
-      cache.put(request, response.clone());
-    }
+    if (response.ok) cache.put(request, response.clone());
     return response;
   } catch {
     // A navigation with no cache entry still gets the shell.
     if (request.mode === 'navigate') {
-      const shell = await caches.match(new URL('index.html', self.registration.scope).href);
+      const shell = await cache.match(new URL('index.html', self.registration.scope).href);
       if (shell) return shell;
     }
-    throw new Error('Offline and not cached');
+    return Response.error();
   }
 }
 

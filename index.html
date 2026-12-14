@@ -22,7 +22,7 @@
     <div class="utility">
       <div class="shell utility__inner">
         <span class="utility__dot" aria-hidden="true"></span>
-        <span>Household grocery list — saved on this device</span>
+        <span id="utility-text">Household grocery list — saved on this device</span>
         <span class="utility__spacer"></span>
         <span id="sync-status"></span>
         <span id="offline-note" hidden>Offline — everything still works</span>
@@ -48,13 +48,15 @@
       <div class="shell nav__inner" id="nav"></div>
     </nav>
 
+    <div class="shell" id="save-banner" hidden></div>
+
     <main class="shell" id="app" tabindex="-1"></main>
 
     <footer class="site-footer">
       <div class="shell">
         <p>
-          Built for one household. Everything is stored in this browser — export a
-          backup from <strong>Setup</strong> to move it to another phone.
+          Built for one household. <span id="footer-storage">Everything is stored in this browser — export a
+          backup from <strong>Setup</strong> to move it to another phone.</span>
           BOGO deals are refreshed by a scheduled job and may lag the ad in store;
           the aisle route is a starting layout you can correct as you shop.
         </p>

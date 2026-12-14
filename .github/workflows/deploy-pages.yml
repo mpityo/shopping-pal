@@ -28,9 +28,23 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Unit tests
+        run: npm test
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
+
+      # Name the offline cache after the last commit that changed the app
+      # (not data/), so a daily BOGO refresh does not offer an app update.
+      - name: Stamp the offline cache version
+        run: sed -i "s/__BUILD__/$(git log -1 --format=%h -- . ':(exclude)data')/" sw.js
 
       # The site is plain HTML/CSS/ES modules — there is nothing to build.
       - name: Upload site

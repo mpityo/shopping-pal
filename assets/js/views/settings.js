@@ -1,9 +1,11 @@
-import { h, toast, modal, pluralize } from '../util.js';
+import { h, toast, modal, pluralize, localDate } from '../util.js';
 import * as store from '../store.js';
+import * as sync from '../sync.js';
 import { CATALOG } from '../data/catalog.js';
 import { sharingCard } from './sharing.js';
 import * as ai from '../ai.js';
 import { formatMoney } from '../receipts.js';
+import { formatLongDate } from '../insights.js';
 
 export function renderSettings(ctx) {
   const state = store.getState();
@@ -417,6 +419,7 @@ function aisleEditor(ctx, depts) {
 function dataCard(ctx, state) {
   const itemCount = store.items().length;
   const tripCount = state.trips.length;
+  const shared = sync.getStatus().state !== 'off';
 
   return h(
     'section',
@@ -428,8 +431,10 @@ function dataCard(ctx, state) {
       h(
         'div',
         { class: 'notice' },
-        h('strong', {}, 'Everything lives in this browser'),
-        `${pluralize(itemCount, 'catalog item')}, ${pluralize(Object.keys(state.list).length, 'item')} on the list and ${pluralize(tripCount, 'recorded trip')} are stored in this browser's local storage. Nothing is uploaded anywhere. To use the same history on another phone, export here and import there — and export now and then as a backup.`,
+        h('strong', {}, shared ? 'Saved on this phone and in the shared list' : 'Everything lives in this browser'),
+        shared
+          ? `${pluralize(itemCount, 'catalog item')}, ${pluralize(Object.keys(state.list).length, 'item')} on the list and ${pluralize(tripCount, 'recorded trip')} are kept on this phone and, encrypted, in the shared list. Export now and then as a backup.`
+          : `${pluralize(itemCount, 'catalog item')}, ${pluralize(Object.keys(state.list).length, 'item')} on the list and ${pluralize(tripCount, 'recorded trip')} are stored in this browser's local storage. Nothing is uploaded anywhere. To use the same history on another phone, export here and import there — and export now and then as a backup.`,
       ),
       h(
         'div',
@@ -446,8 +451,8 @@ function dataCard(ctx, state) {
                   'Erase the list, all catalog edits and every recorded trip from this browser? Export a backup first if you want to keep the history.',
                 )
               ) {
-                store.resetEverything();
-                toast('Everything reset');
+                const { undoKept } = store.resetEverything();
+                toast('Everything reset', undoKept ? { action: 'Undo', onAction: undoReplace } : {});
               }
             },
           },
@@ -463,13 +468,17 @@ function downloadBackup() {
   const url = URL.createObjectURL(blob);
   const a = h('a', {
     href: url,
-    download: `shopping-pal-${new Date().toISOString().slice(0, 10)}.json`,
+    download: `shopping-pal-${localDate()}.json`,
   });
   document.body.append(a);
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
   toast('Backup downloaded');
+}
+
+function undoReplace() {
+  toast(store.restorePrevious() ? 'Put back the way it was' : 'Nothing to undo');
 }
 
 function importBackup(ctx) {
@@ -486,11 +495,35 @@ function importBackup(ctx) {
           e.preventDefault();
           const chosen = file.files?.[0];
           if (!chosen) return;
+          // Clear the picker so choosing the same file again after an error
+          // still fires a change.
+          const text = await chosen.text().catch(() => '');
+          file.value = '';
+          const checked = store.validateBackup(text);
+          if (!checked.ok) {
+            alert(`Could not import that file.\n\n${checked.error}`);
+            return;
+          }
+          const merge = mergeRadio.checked;
+          if (!merge) {
+            const here = store.currentSummary();
+            const there = checked.summary;
+            const describe = (s) =>
+              `${pluralize(s.trips, 'trip')}${s.lastTrip ? `, last on ${formatLongDate(s.lastTrip)}` : ''}, ${pluralize(s.listItems, 'item')} on the list`;
+            const exported = there.exportedAt ? ` (exported ${formatLongDate(localDate(new Date(there.exportedAt)))})` : '';
+            const dropped = there.dropped ? `\n\n${pluralize(there.dropped, 'damaged trip')} in the file will be skipped.` : '';
+            if (
+              !confirm(
+                `Replace what is on this phone (${describe(here)}) with this backup${exported} (${describe(there)})?${dropped}`,
+              )
+            ) {
+              return;
+            }
+          }
           try {
-            const text = await chosen.text();
-            store.importData(text, { merge: mergeRadio.checked });
+            const { undoKept } = store.importData(text, { merge });
             dialog.close();
-            toast(mergeRadio.checked ? 'Backup merged in' : 'Backup restored');
+            toast(merge ? 'Backup merged in' : 'Backup restored', undoKept ? { action: 'Undo', onAction: undoReplace } : {});
             ctx.rerender();
           } catch (err) {
             alert(`Could not import that file.\n\n${err.message}`);

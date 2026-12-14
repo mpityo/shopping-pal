@@ -40,6 +40,8 @@ jobs:
       name: github-pages
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -108,6 +110,12 @@ jobs:
       - name: Configure Pages
         if: steps.commit.outputs.changed == 'true'
         uses: actions/configure-pages@v5
+
+      # Name the offline cache after the last commit that changed the app
+      # (not data/), so a daily BOGO refresh does not offer an app update.
+      - name: Stamp the offline cache version
+        if: steps.commit.outputs.changed == 'true'
+        run: sed -i "s/__BUILD__/$(git log -1 --format=%h -- . ':(exclude)data')/" sw.js
 
       - name: Upload site
         if: steps.commit.outputs.changed == 'true'

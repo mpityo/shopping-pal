@@ -10,7 +10,7 @@
  * cheese, so the review step doubles as teaching: fix it once and every future
  * receipt maps it without asking.
  */
-import { h, modal, toast, pluralize, matchScore } from '../util.js';
+import { h, modal, toast, pluralize, matchScore, localDate } from '../util.js';
 import * as store from '../store.js';
 import {
   parseReceipt,
@@ -161,13 +161,13 @@ function openReview(ctx, parsed) {
 
   const fingerprint = receiptFingerprint(parsed);
   const alreadyImported = store.receiptAlreadyImported(fingerprint);
-  const initialDate = parsed.date ?? new Date().toISOString().slice(0, 10);
+  const initialDate = parsed.date ?? localDate();
 
   const dateInput = h('input', {
     type: 'date',
     id: 'receipt-date',
     value: initialDate,
-    max: new Date().toISOString().slice(0, 10),
+    max: localDate(),
     onChange: () => refreshDuplicates(),
   });
   const storeSelect = h(

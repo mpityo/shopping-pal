@@ -320,6 +320,15 @@ No toolchain — open `index.html` through any static server:
 python3 -m http.server 8000     # then http://localhost:8000
 ```
 
+Run the tests (Node 22, no install needed):
+
+```sh
+npm test
+```
+
+They run on every pull request too. Changes are written up first as numbered
+specs in `docs/specs/`.
+
 Test the BOGO parser without hitting the network:
 
 ```sh
