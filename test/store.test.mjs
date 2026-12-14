@@ -1,0 +1,140 @@
+// Run: npm test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+// Eastern time, where the evening is already tomorrow in UTC.
+process.env.TZ = 'America/New_York';
+
+// A stand-in for the browser's storage, installed before the store loads.
+const mem = new Map();
+let failWrites = false;
+globalThis.localStorage = {
+  getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+  setItem: (k, v) => {
+    if (failWrites) {
+      const err = new Error('quota');
+      err.name = 'QuotaExceededError';
+      throw err;
+    }
+    mem.set(k, String(v));
+  },
+  removeItem: (k) => mem.delete(k),
+};
+
+const store = await import('../assets/js/store.js');
+const { localDate } = await import('../assets/js/util.js');
+const { today } = await import('../assets/js/insights.js');
+
+const fresh = () => {
+  mem.clear();
+  failWrites = false;
+  store._resetForTests();
+};
+
+test('localDate uses the phone calendar, not UTC', () => {
+  // 8:30 pm on Dec 14 local time is already Dec 15 in UTC west of Greenwich.
+  const evening = new Date(2026, 11, 14, 20, 30);
+  assert.equal(evening.toISOString().slice(0, 10), '2026-12-15', 'the test runs west of UTC');
+  assert.equal(localDate(evening), '2026-12-14');
+  assert.equal(localDate(new Date(2026, 0, 5, 0, 1)), '2026-01-05');
+  assert.equal(today(), localDate());
+});
+
+test('finishing a trip in the evening files it under today', () => {
+  fresh();
+  const id = store.items()[0].id;
+  store.addToList(id);
+  store.toggleChecked(id);
+  const evening = new Date(2026, 11, 14, 23, 45);
+  const trip = store.finishTrip(evening);
+  assert.equal(trip.date, '2026-12-14');
+  assert.equal(store.listCount(), 0);
+});
+
+test('a failed save is reported, and clears once a save works', () => {
+  fresh();
+  failWrites = true;
+  store.addToList(store.items()[0].id);
+  assert.equal(store.saveStatus().ok, false);
+  assert.equal(store.saveStatus().error.name, 'QuotaExceededError');
+  failWrites = false;
+  assert.equal(store.persist(), true);
+  assert.equal(store.saveStatus().ok, true);
+});
+
+test('validateBackup rejects files that are not backups', () => {
+  assert.equal(store.validateBackup('not json').ok, false);
+  assert.equal(store.validateBackup('[]').ok, false);
+  assert.equal(store.validateBackup('{"hello": 1}').ok, false);
+});
+
+test('validateBackup keeps good trips, drops damaged ones, ignores wrong shapes', () => {
+  const file = JSON.stringify({
+    exportedAt: '2026-12-01T10:00:00Z',
+    trips: [
+      { id: 't1', date: '2026-11-01', items: [] },
+      { id: 't2', date: 'yesterday', items: [] },
+      null,
+      { id: 't3', date: '2026-11-20', items: [] },
+    ],
+    list: [],
+    aliases: { 'gv mlk': 'cow-milk' },
+  });
+  const r = store.validateBackup(file);
+  assert.equal(r.ok, true);
+  assert.equal(r.summary.trips, 2);
+  assert.equal(r.summary.dropped, 2);
+  assert.equal(r.summary.lastTrip, '2026-11-20');
+  assert.equal(r.summary.exportedAt, '2026-12-01T10:00:00Z');
+  assert.ok(!('list' in r.state), 'an array where an object belongs is ignored');
+  assert.ok(!('exportedAt' in r.state), 'export time does not leak into state');
+});
+
+test('merging a backup adds what is missing and overwrites nothing', () => {
+  fresh();
+  store.learnAliases({ 'gv shrd mozz': 'mine' });
+  store.addTrip({ date: '2026-12-01', itemIds: [store.items()[0].id] });
+  const people = store.people().map((p) => p.name);
+  store.renamePerson(store.people()[0].id, 'Matt');
+
+  const backup = {
+    aliases: { 'gv shrd mozz': 'theirs', 'new wording': 'x' },
+    trips: [{ id: 'old-trip', date: '2025-06-01', items: [] }],
+    people: [{ id: 'p1', name: 'Someone else' }],
+    peopleUpdatedAt: 1,
+  };
+  store.importData(JSON.stringify(backup), { merge: true });
+  const s = store.getState();
+  assert.equal(s.aliases['gv shrd mozz'], 'mine');
+  assert.equal(s.aliases['new wording'], 'x');
+  assert.equal(s.trips.length, 2);
+  assert.equal(store.people()[0].name, 'Matt');
+  assert.notDeepEqual(people, ['Someone else']);
+});
+
+test('replacing from a backup can be undone', () => {
+  fresh();
+  store.addTrip({ date: '2026-12-01', itemIds: [store.items()[0].id] });
+  const { undoKept } = store.importData(JSON.stringify({ trips: [] }), { merge: false });
+  assert.equal(undoKept, true);
+  assert.equal(store.getState().trips.length, 0);
+  assert.equal(store.restorePrevious(), true);
+  assert.equal(store.getState().trips.length, 1);
+  assert.equal(store.hasPrevious(), false);
+});
+
+test('erase everything can be undone', () => {
+  fresh();
+  store.addToList(store.items()[0].id);
+  store.resetEverything();
+  assert.equal(store.listCount(), 0);
+  store.restorePrevious();
+  assert.equal(store.listCount(), 1);
+});
+
+test('a damaged backup changes nothing', () => {
+  fresh();
+  store.addToList(store.items()[0].id);
+  assert.throws(() => store.importData('{"trips": "nope"}', { merge: false }));
+  assert.equal(store.listCount(), 1);
+});

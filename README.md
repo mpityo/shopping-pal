@@ -189,6 +189,28 @@ Both are set in one place, `MODELS` at the top of `assets/js/ai.js`.
 
 ## The shared list
 
+> **Live sync.** With the sync server deployed (see `worker/` and
+> [spec 04](docs/specs/04-live-sync.md)), the shared list is live: a change
+> shows on every phone in under a second, offline edits are sent when signal
+> comes back, and no GitHub token is needed. The invite link works exactly as
+> below. Phones move over by themselves the first time they open the new
+> version. Until it is deployed, the list syncs through the repo as described
+> here.
+
+### Deploying the sync server
+
+1. Create a free Cloudflare account.
+2. Create an API token with the **Edit Cloudflare Workers** template, and note
+   your account id (Workers & Pages overview, right-hand side).
+3. Add both as repository secrets: `CLOUDFLARE_API_TOKEN` and
+   `CLOUDFLARE_ACCOUNT_ID`, then run **Actions → Deploy live sync**.
+4. Put the URL it prints (`https://shopping-pal-sync.<you>.workers.dev`) in
+   `assets/js/config.js` as `LIVE_SYNC_URL`.
+
+Local development: `cd worker && npm install && npm run dev`.
+
+### Syncing through the repo
+
 Without it, each phone keeps its own copy in browser storage. Turn it on and
 every phone reads and writes one file, `data/vault.json`, in this repo.
 
@@ -319,6 +341,15 @@ No toolchain — open `index.html` through any static server:
 ```sh
 python3 -m http.server 8000     # then http://localhost:8000
 ```
+
+Run the tests (Node 22, no install needed):
+
+```sh
+npm test
+```
+
+They run on every pull request too. Changes are written up first as numbered
+specs in `docs/specs/`.
 
 Test the BOGO parser without hitting the network:
 

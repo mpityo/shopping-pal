@@ -49,6 +49,7 @@ function render(opts = {}) {
   renderNav();
   renderStatus();
   renderSyncStatus();
+  renderSaveBanner();
 
   const active = document.activeElement;
   const focusId = opts.focus ?? (active?.id || null);
@@ -141,13 +142,27 @@ function renderSyncStatus() {
   if (!syncHost) return;
   const status = sync.getStatus();
   clear(syncHost);
-  if (status.state === 'off') return;
+  const shared = status.state !== 'off';
+  const utility = document.getElementById('utility-text');
+  if (utility) {
+    utility.textContent = shared
+      ? 'Household grocery list — shared with your household'
+      : 'Household grocery list — saved on this device';
+  }
+  const footer = document.getElementById('footer-storage');
+  if (footer) {
+    footer.textContent = shared
+      ? 'The list is shared, encrypted, with everyone who has the invite link.'
+      : 'Everything is stored in this browser — export a backup from Setup to move it to another phone.';
+  }
+  if (!shared) return;
 
   const labels = {
     locked: 'Shared list — needs the invite link',
     syncing: 'Syncing…',
-    ok: 'Shared list in sync',
+    ok: status.live ? 'Shared list — live' : 'Shared list in sync',
     readonly: 'Shared list — read-only',
+    offline: 'Shared list — offline, changes saved here',
     error: 'Shared list — sync problem',
   };
 
@@ -160,6 +175,45 @@ function renderSyncStatus() {
         onClick: () => ctx.go('settings'),
       },
       labels[status.state] ?? '',
+    ),
+  );
+}
+
+/**
+ * A failed save is shown until a save works, not as a toast that vanishes:
+ * the app keeps working from memory, so without this the first sign of a
+ * full phone would be a lost trip after the tab is closed.
+ */
+function renderSaveBanner() {
+  const host = document.getElementById('save-banner');
+  if (!host) return;
+  const { ok } = store.saveStatus();
+  host.hidden = ok;
+  clear(host);
+  if (ok) return;
+  host.append(
+    h(
+      'div',
+      { class: 'notice notice--warn', role: 'alert' },
+      h('strong', {}, 'Could not save to this phone'),
+      'Its storage may be full. Changes are kept until this page closes. Export a backup now so nothing is lost.',
+      h(
+        'div',
+        { class: 'btn-row' },
+        h('button', { class: 'btn btn--primary', type: 'button', onClick: () => ctx.go('settings') }, 'Go to backups'),
+        h(
+          'button',
+          {
+            class: 'btn btn--ghost',
+            type: 'button',
+            onClick: () => {
+              toast(store.persist() ? 'Saved' : 'Still could not save');
+              renderSaveBanner();
+            },
+          },
+          'Try again',
+        ),
+      ),
     ),
   );
 }
@@ -264,14 +318,56 @@ async function consumeSharedReceipt() {
 // ── Boot ─────────────────────────────────────────────────────────────────
 
 window.addEventListener('hashchange', () => {
-  if (consumeInviteKey()) sync.resume();
+  if (consumeInviteKey()) openShared();
   consumeSharedList();
   consumeSharedReceipt();
   render();
   window.scrollTo({ top: 0 });
 });
 
-store.subscribe(() => {
+/**
+ * A change from another phone must not yank the page out from under someone.
+ * While they are typing or have a dialog open it waits; otherwise it redraws
+ * in place, keeping the scroll position, so a check-off in the next aisle
+ * doesn't jump the list.
+ */
+let remotePending = false;
+
+function busy() {
+  const active = document.activeElement;
+  const typing =
+    active &&
+    app.contains(active) &&
+    (active.tagName === 'TEXTAREA' ||
+      active.tagName === 'SELECT' ||
+      (active.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit'].includes(active.type)));
+  return Boolean(typing || document.querySelector('dialog[open]'));
+}
+
+function renderRemote() {
+  if (busy()) {
+    remotePending = true;
+    return;
+  }
+  remotePending = false;
+  const y = window.scrollY;
+  render({ focus: null });
+  window.scrollTo({ top: y });
+}
+
+function flushRemote() {
+  // Let focus settle first: tabbing between two fields is not "done typing".
+  if (remotePending) setTimeout(() => remotePending && renderRemote(), 0);
+}
+document.addEventListener('focusout', flushRemote);
+document.addEventListener('close', flushRemote, true);
+
+store.subscribe((state, meta = {}) => {
+  if (meta.remote) {
+    renderRemote();
+    return;
+  }
+  remotePending = false;
   render();
   // Local edits are batched and pushed to the shared file; a merge coming the
   // other way is suppressed inside sync so this cannot loop.
@@ -285,9 +381,15 @@ consumeSharedList();
 render();
 consumeSharedReceipt();
 
+/** Live sync when it is deployed, the GitHub file otherwise. */
+async function openShared() {
+  if (sync.liveAvailable() && (await sync.startLive())) return true;
+  return sync.resume();
+}
+
 // Open the shared list: either from a key just handed over by an invite link,
 // or one this device already had.
-sync.resume().then((opened) => {
+openShared().then((opened) => {
   if (opened) return;
   if (sync.needsUnlock()) {
     toast('The shared list needs its invite link on this device', {
@@ -320,8 +422,42 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     const swUrl = new URL('../../sw.js', import.meta.url);
     navigator.serviceWorker
       .register(swUrl, { scope: new URL('.', swUrl).pathname })
+      .then(watchForUpdates)
       .catch(() => {
         /* offline support is a bonus; the app works fine without it */
       });
+  });
+}
+
+/**
+ * A new deploy installs in the background and waits, so the page never runs
+ * a mix of two versions. Offer the swap rather than forcing it: reloading
+ * mid-aisle would throw away whatever was being typed.
+ */
+function watchForUpdates(registration) {
+  let reloading = false;
+  // The very first install also changes the controller; that is not an update.
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading || !hadController) return;
+    reloading = true;
+    location.reload();
+  });
+  const offer = (worker) => {
+    toast('A new version of Shopping Pal is ready', {
+      action: 'Reload',
+      onAction: () => worker.postMessage('skip-waiting'),
+    });
+  };
+  if (registration.waiting && navigator.serviceWorker.controller) offer(registration.waiting);
+  registration.addEventListener('updatefound', () => {
+    const worker = registration.installing;
+    worker?.addEventListener('statechange', () => {
+      if (worker.state === 'installed' && navigator.serviceWorker.controller) offer(worker);
+    });
+  });
+  // Installed apps can stay open for days; look for a deploy when reopened.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') registration.update().catch(() => {});
   });
 }

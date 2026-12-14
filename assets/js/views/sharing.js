@@ -55,7 +55,9 @@ function statusBadge(status) {
     ok: ['badge--person', 'In sync'],
     readonly: ['badge--deal', 'Read-only'],
     error: ['badge--due', 'Problem'],
+    offline: ['badge--plain', 'Offline'],
   };
+  if (status.live && status.state === 'ok') return h('span', { class: 'badge badge--person' }, 'Live');
   const [cls, label] = map[status.state] ?? map.off;
   return h('span', { class: `badge ${cls}` }, label);
 }
@@ -63,6 +65,7 @@ function statusBadge(status) {
 // ── Not connected ────────────────────────────────────────────────────────
 
 function notConnected(ctx) {
+  if (sync.liveAvailable()) return notConnectedLive(ctx);
   const { owner, repo } = sync.detectRepo();
 
   return h(
@@ -99,6 +102,7 @@ function notConnected(ctx) {
 // ── Connected ────────────────────────────────────────────────────────────
 
 function connected(ctx, cfg, status) {
+  if (status.live) return connectedLive(ctx, status);
   if (status.state === 'locked') {
     return h(
       'div',
@@ -288,7 +292,8 @@ function rotateDialog(ctx) {
               e.target.disabled = true;
               e.target.textContent = 'Rotating…';
               try {
-                await sync.rotateKey();
+                if (sync.isLive()) await sync.rotateLive();
+                else await sync.rotateKey();
                 dialog.close();
                 showLink(ctx, {
                   title: 'New invite link',
@@ -444,6 +449,7 @@ function createDialog(ctx) {
 // ── Join ─────────────────────────────────────────────────────────────────
 
 function joinDialog(ctx) {
+  if (sync.liveAvailable()) return joinLiveDialog(ctx);
   const cfg = sync.getConfig();
   const linkInput = h('textarea', {
     id: 'join-link',
@@ -598,6 +604,138 @@ function tokenDialog(ctx) {
         'div',
         { class: 'btn-row' },
         h('button', { class: 'btn btn--primary', type: 'submit' }, 'Save'),
+        h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => dialog.close() }, 'Cancel'),
+      ),
+    ),
+  );
+}
+
+// ── Live sync ────────────────────────────────────────────────────────────
+
+function notConnectedLive(ctx) {
+  return h(
+    'div',
+    {},
+    h(
+      'p',
+      {},
+      'Keep one list across every phone in the house, live: a check-off on one phone shows on the others within a second. Everyone gets in with one invite link.',
+    ),
+    h(
+      'div',
+      { class: 'notice' },
+      h('strong', {}, 'How it is protected'),
+      'The app generates a random 256-bit key, which rides in the link’s fragment and is never sent to a server. The list is encrypted on the phone before it leaves; the sync server only ever holds ciphertext it cannot read, under ids that do not say what they are.',
+    ),
+    h(
+      'div',
+      { class: 'btn-row' },
+      h(
+        'button',
+        {
+          class: 'btn btn--primary',
+          onClick: async (e) => {
+            e.target.disabled = true;
+            try {
+              await sync.createLive();
+              showLink(ctx, { title: 'Shared list created' });
+              ctx.rerender();
+            } catch (err) {
+              alert(err.message);
+              e.target.disabled = false;
+            }
+          },
+        },
+        'Create the shared list',
+      ),
+      h('button', { class: 'btn btn--ghost', onClick: () => joinDialog(ctx) }, 'Open with a link'),
+    ),
+  );
+}
+
+function connectedLive(ctx, status) {
+  return h(
+    'div',
+    {},
+    h(
+      'p',
+      { class: 'dept-note' },
+      status.lastSync ? `Last heard from the server ${new Date(status.lastSync).toLocaleString()}` : 'Connecting…',
+      status.pending ? ` · ${status.pending} change${status.pending === 1 ? '' : 's'} waiting to send` : '',
+    ),
+    status.state === 'error'
+      ? h('div', { class: 'notice notice--warn' }, h('strong', {}, 'Sync problem'), status.message)
+      : status.message && status.state !== 'ok'
+        ? h('p', {}, status.message)
+        : null,
+    h(
+      'div',
+      { class: 'btn-row' },
+      h('button', { class: 'btn btn--primary', onClick: () => showLink(ctx) }, 'Invite link'),
+      h(
+        'button',
+        {
+          class: 'btn btn--ghost',
+          onClick: () => {
+            sync.pull();
+            toast('Reconnecting');
+          },
+        },
+        'Sync now',
+      ),
+      h('button', { class: 'btn btn--danger', onClick: () => rotateDialog(ctx) }, 'Rotate key'),
+      h('button', { class: 'btn btn--danger', onClick: () => disconnect(ctx) }, 'Forget device'),
+    ),
+  );
+}
+
+function joinLiveDialog(ctx) {
+  const linkInput = h('textarea', {
+    id: 'join-link',
+    rows: 3,
+    required: true,
+    placeholder: 'Paste the invite link',
+    style: { fontFamily: 'var(--mono)', fontSize: '0.78rem' },
+  });
+  const error = h('p', { class: 'hint', style: { color: 'var(--alert)' } });
+  const submit = h('button', { class: 'btn btn--primary', type: 'submit' }, 'Open shared list');
+  const dialog = modal(
+    'Open the shared list',
+    h(
+      'form',
+      {
+        onSubmit: async (e) => {
+          e.preventDefault();
+          error.textContent = '';
+          const key = sync.extractKey(linkInput.value);
+          if (!key) {
+            error.textContent = 'That does not look like an invite link or a list key.';
+            return;
+          }
+          submit.disabled = true;
+          sync.adoptKey(key);
+          const ok = await sync.startLive();
+          if (!ok) {
+            error.textContent = sync.getStatus().message || 'Could not open the shared list.';
+            submit.disabled = false;
+            return;
+          }
+          dialog.close();
+          toast('Shared list opened');
+          ctx.rerender();
+        },
+      },
+      h(
+        'p',
+        { class: 'hint' },
+        'Normally you just open the invite link and this happens automatically. Paste it here if the link will not open directly. Anything already on this phone that the shared list does not have is added to it.',
+      ),
+      h('div', { class: 'field' }, h('label', { for: 'join-link' }, 'Invite link or key'), linkInput),
+      error,
+      h(
+        'div',
+        { class: 'btn-row' },
+        submit,
         h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => dialog.close() }, 'Cancel'),
       ),
     ),

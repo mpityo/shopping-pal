@@ -21,6 +21,7 @@
  * simply gets the fuzzy matcher and no narrative. That is the intended
  * failure mode. Nothing here is load-bearing.
  */
+import { localDate } from './util.js';
 
 /** Deliberately not part of the app state object. See the note above. */
 const KEY_SLOT = 'shopping-pal.anthropic-key';
@@ -110,7 +111,7 @@ function recordUsage(model, u) {
   const perModel = current.byModel[model] ?? { calls: 0, inputTokens: 0, outputTokens: 0 };
   const next = {
     ...current,
-    since: current.since ?? new Date().toISOString().slice(0, 10),
+    since: current.since ?? localDate(),
     calls: current.calls + 1,
     inputTokens: current.inputTokens + input,
     outputTokens: current.outputTokens + output,

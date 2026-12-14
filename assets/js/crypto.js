@@ -171,3 +171,69 @@ export async function open(vault, { key: keyString, passphrase } = {}) {
 export function isLegacyVault(vault) {
   return Boolean(vault?.kdf?.salt) && (vault.version ?? 1) < 2;
 }
+
+// ── Live sync ────────────────────────────────────────────────────────────
+
+/**
+ * Everything live sync needs, derived from the list key with HKDF so that no
+ * two uses share key material:
+ *   room  where the household's records live on the sync server
+ *   auth  proof of the key, which the server checks before any read or write
+ *   id    record ids, so the server cannot tell which item a record is about
+ *   seal/open  each record's value, AES-GCM with a fresh IV
+ * The server only ever sees `room`, `auth`, ids and ciphertext.
+ */
+export async function liveKeys(keyString) {
+  const trimmed = String(keyString).trim();
+  if (!isValidKey(trimmed)) throw new Error('That is not a valid list key.');
+  const base = await subtle().importKey('raw', fromBase64Url(trimmed), 'HKDF', false, [
+    'deriveBits',
+    'deriveKey',
+  ]);
+  const info = (label) => ({
+    name: 'HKDF',
+    hash: 'SHA-256',
+    salt: new TextEncoder().encode('shopping-pal live v1'),
+    info: new TextEncoder().encode(label),
+  });
+  const bits = async (label, n) => toBase64Url(await subtle().deriveBits(info(label), base, n));
+
+  const room = await bits('room', 192);
+  const auth = await bits('auth', 256);
+  const idKey = await subtle().deriveKey(info('record id'), base, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const dataKey = await subtle().deriveKey(info('record data'), base, { name: 'AES-GCM', length: 256 }, false, [
+    'encrypt',
+    'decrypt',
+  ]);
+  const ids = new Map();
+
+  return {
+    room,
+    auth,
+    async id(recordKey) {
+      let id = ids.get(recordKey);
+      if (!id) {
+        const mac = await subtle().sign('HMAC', idKey, new TextEncoder().encode(recordKey));
+        id = toBase64Url(mac).slice(0, 32);
+        ids.set(recordKey, id);
+      }
+      return id;
+    },
+    /** Seals { k: recordKey, v: value }; the id is bound in as associated data. */
+    async seal(id, payload) {
+      const iv = globalThis.crypto.getRandomValues(new Uint8Array(IV_BYTES));
+      const data = new TextEncoder().encode(JSON.stringify(payload));
+      const ct = await subtle().encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(id) }, dataKey, data);
+      return `${toBase64Url(iv)}.${toBase64Url(ct)}`;
+    },
+    async open(id, sealed) {
+      const [iv, ct] = String(sealed).split('.');
+      const plain = await subtle().decrypt(
+        { name: 'AES-GCM', iv: fromBase64Url(iv), additionalData: new TextEncoder().encode(id) },
+        dataKey,
+        fromBase64Url(ct),
+      );
+      return JSON.parse(new TextDecoder().decode(plain));
+    },
+  };
+}

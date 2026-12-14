@@ -80,6 +80,17 @@ export function matchScore(haystack, query) {
   return 0;
 }
 
+/**
+ * A date as YYYY-MM-DD on this phone's calendar. `toISOString()` is UTC, so in
+ * the evening in the Americas it is already tomorrow there, and a trip
+ * finished at 8 pm would be filed under the next day.
+ */
+export function localDate(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 export function debounce(fn, ms = 150) {
   let timer;
   return (...args) => {

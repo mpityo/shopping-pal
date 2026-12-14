@@ -18,6 +18,8 @@
  */
 import * as crypto from './crypto.js';
 import * as store from './store.js';
+import * as live from './live.js';
+import { LIVE_SYNC_URL } from './config.js';
 
 const CONFIG_KEY = 'shopping-pal.sync';
 const API = 'https://api.github.com';
@@ -65,6 +67,10 @@ function defaults() {
     token: null,
     tokenInVault: false,
     lastSync: null,
+    /** Local edits not yet saved to the shared file; survives the app closing. */
+    dirty: false,
+    /** 'github' (the encrypted file in the repo) or 'live' (the sync server). */
+    mode: 'github',
   };
 }
 
@@ -120,13 +126,29 @@ export function subscribe(fn) {
 }
 
 export function getStatus() {
+  if (isLive()) {
+    const s = live.getStatus();
+    const state = { live: 'ok', connecting: 'syncing', offline: 'offline', error: 'error' }[s.state] ?? 'syncing';
+    return { ...s, state, live: true, canWrite: true };
+  }
   return { ...status, canWrite: Boolean(writeToken()) };
+}
+
+export function isLive() {
+  return config.enabled && config.mode === 'live';
 }
 
 function setStatus(state, message = '') {
   status = { ...status, state, message };
+  notify();
+}
+
+function notify() {
   for (const fn of listeners) fn(getStatus());
 }
+live.subscribe(() => {
+  if (isLive()) notify();
+});
 
 function writeToken() {
   return session.token || session.vaultToken || null;
@@ -382,8 +404,27 @@ export async function rotateKey() {
   return inviteLink();
 }
 
+/**
+ * Edits made just before the phone locked never got their delayed save, and
+ * a pull deliberately does not push. Send them now rather than waiting for
+ * the next edit, which may be days away.
+ */
+function pushLeftovers() {
+  if (config.dirty && writeToken() && !status.pending) push();
+}
+
 /** Pull the latest shared state and merge it in. */
 export async function pull({ quiet = false } = {}) {
+  if (isLive()) {
+    live.wake();
+    return true;
+  }
+  const ok = await pullOnly({ quiet });
+  if (ok) pushLeftovers();
+  return ok;
+}
+
+async function pullOnly({ quiet = false } = {}) {
   if (!config.enabled || !session.key) return false;
   if (!quiet) setStatus('syncing', 'Checking for changes…');
 
@@ -418,7 +459,7 @@ export async function pull({ quiet = false } = {}) {
  * made on another phone in the meantime is never dropped.
  */
 export async function push({ attempt = 0 } = {}) {
-  if (!config.enabled || !session.key) return false;
+  if (!config.enabled || !session.key || isLive()) return false;
   if (!writeToken()) {
     setStatus('readonly', 'Read-only — changes stay on this device');
     return false;
@@ -447,6 +488,7 @@ export async function push({ attempt = 0 } = {}) {
     lastVault = sealed;
     lastSha = result.sha;
     config.lastSync = new Date().toISOString();
+    config.dirty = false;
     status.lastSync = config.lastSync;
     saveConfig();
     setStatus('ok', 'Saved');
@@ -459,9 +501,13 @@ export async function push({ attempt = 0 } = {}) {
 
 /** Called on every local change; batches rapid edits into one commit. */
 export function schedulePush() {
-  if (applyingRemote) return;
+  if (applyingRemote || isLive()) return;
   if (!config.enabled || !session.key || !writeToken()) return;
   status.pending = true;
+  if (!config.dirty) {
+    config.dirty = true;
+    saveConfig();
+  }
   clearTimeout(pushTimer);
   // Every save is a commit, so batch generously — checking a dozen items off
   // in an aisle should be one commit, not a dozen.
@@ -481,6 +527,7 @@ export function setDeviceToken(token, { remember = true } = {}) {
 
 /** Forget the shared list on this device. Local data is untouched. */
 export function disconnect() {
+  live.forget();
   clearTimeout(pushTimer);
   clearInterval(pollTimer);
   config = defaults();
@@ -513,6 +560,7 @@ export function adoptKey(rawKey) {
 
 function startPolling() {
   clearInterval(pollTimer);
+  if (isLive()) return;
   // Authenticated requests get a generous rate limit; anonymous ones do not.
   const interval = writeToken() ? 45_000 : 150_000;
   pollTimer = setInterval(() => {
@@ -521,9 +569,21 @@ function startPolling() {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && config.enabled && session.key) {
+  if (!config.enabled || !session.key || isLive()) return;
+  if (document.visibilityState === 'visible') {
     pull({ quiet: true });
+  } else if (status.pending) {
+    // Going to the background: save now instead of in five seconds, which a
+    // locked phone may never reach.
+    clearTimeout(pushTimer);
+    status.pending = false;
+    push();
   }
+});
+
+// Back in signal after an aisle with none: send what was queued.
+window.addEventListener('online', () => {
+  if (config.enabled && session.key && !isLive()) pull({ quiet: true });
 });
 
 /** Resume a session that was set up earlier on this device. */
@@ -536,4 +596,69 @@ export async function resume() {
   const ok = await pull({ quiet: true });
   if (ok) startPolling();
   return ok;
+}
+
+// ── Live sync ────────────────────────────────────────────────────────────
+
+export function liveAvailable() {
+  return Boolean(LIVE_SYNC_URL);
+}
+
+/**
+ * Move this phone onto live sync with the key it already has.
+ *
+ * A phone coming from the GitHub file pulls it one last time first, so the
+ * first phone into the room brings the household's latest list with it.
+ * Phones that arrive later take what the room has. The key, and so every
+ * invite link, stays the same.
+ */
+export async function startLive() {
+  if (!LIVE_SYNC_URL || !config.enabled || !session.key) return false;
+  if (config.mode !== 'live') {
+    const { owner, repo } = detectRepo();
+    if (owner && repo) {
+      try {
+        await pullOnly({ quiet: true });
+      } catch {
+        /* offline or the file is gone: move what this phone has */
+      }
+    }
+    clearTimeout(pushTimer);
+    clearInterval(pollTimer);
+    config.mode = 'live';
+    saveConfig();
+  }
+  try {
+    await live.start({ url: LIVE_SYNC_URL, key: session.key });
+  } catch (err) {
+    setStatus('error', err.message);
+    return false;
+  }
+  notify();
+  return true;
+}
+
+/** A new shared list, straight onto live sync: no repo, no token. */
+export async function createLive() {
+  config = { ...defaults(), enabled: true, mode: 'live', remember: true };
+  session = { key: crypto.generateKey(), token: null, vaultToken: null };
+  config.key = session.key;
+  saveConfig();
+  await startLive();
+  return inviteLink();
+}
+
+/**
+ * New key, new room. The whole list moves into the new room from this
+ * phone, and anyone holding an old link is left in the old one, which no
+ * longer changes.
+ */
+export async function rotateLive() {
+  if (!isLive()) throw new Error('The shared list is not open on this device.');
+  session.key = crypto.generateKey();
+  config.key = config.remember ? session.key : null;
+  saveConfig();
+  live.forget();
+  await startLive();
+  return inviteLink();
 }
