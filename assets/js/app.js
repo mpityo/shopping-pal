@@ -324,7 +324,49 @@ window.addEventListener('hashchange', () => {
   window.scrollTo({ top: 0 });
 });
 
-store.subscribe(() => {
+/**
+ * A change from another phone must not yank the page out from under someone.
+ * While they are typing or have a dialog open it waits; otherwise it redraws
+ * in place, keeping the scroll position, so a check-off in the next aisle
+ * doesn't jump the list.
+ */
+let remotePending = false;
+
+function busy() {
+  const active = document.activeElement;
+  const typing =
+    active &&
+    app.contains(active) &&
+    (active.tagName === 'TEXTAREA' ||
+      active.tagName === 'SELECT' ||
+      (active.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit'].includes(active.type)));
+  return Boolean(typing || document.querySelector('dialog[open]'));
+}
+
+function renderRemote() {
+  if (busy()) {
+    remotePending = true;
+    return;
+  }
+  remotePending = false;
+  const y = window.scrollY;
+  render({ focus: null });
+  window.scrollTo({ top: y });
+}
+
+function flushRemote() {
+  // Let focus settle first: tabbing between two fields is not "done typing".
+  if (remotePending) setTimeout(() => remotePending && renderRemote(), 0);
+}
+document.addEventListener('focusout', flushRemote);
+document.addEventListener('close', flushRemote, true);
+
+store.subscribe((state, meta = {}) => {
+  if (meta.remote) {
+    renderRemote();
+    return;
+  }
+  remotePending = false;
   render();
   // Local edits are batched and pushed to the shared file; a merge coming the
   // other way is suppressed inside sync so this cannot loop.

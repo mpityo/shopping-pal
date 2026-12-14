@@ -108,9 +108,10 @@ export function saveStatus() {
   return { ok: !saveError, error: saveError };
 }
 
-function emit() {
+/** `meta.remote` marks a change that came from another phone. */
+function emit(meta = {}) {
   persist();
-  for (const fn of listeners) fn(state);
+  for (const fn of listeners) fn(state, meta);
 }
 
 /** Test-only: swap state without touching storage or listeners. */
@@ -907,7 +908,7 @@ export function mergeShared(remote) {
     people: remotePeopleNewer ? remote.people : state.people,
     peopleUpdatedAt: Math.max(remote.peopleUpdatedAt ?? 0, state.peopleUpdatedAt ?? 0),
   };
-  emit();
+  emit({ remote: true });
 }
 
 /** Tombstones only need to outlive the sync window; 30 days is generous. */
