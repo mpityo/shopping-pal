@@ -1,0 +1,29 @@
+name: Check live sync
+
+# Runs scripts/check-live-sync.mjs against the deployed sync server: two
+# phones in a throwaway room, live changes, newest-wins, offline catch-up,
+# deletes, the HTTP fallback, and a wrong key refused.
+on:
+  pull_request:
+    paths: ['assets/js/config.js', 'assets/js/live.js', 'assets/js/records.js', 'assets/js/crypto.js', 'worker/**', 'scripts/check-live-sync.mjs']
+  workflow_run:
+    workflows: ['Deploy live sync']
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the deployed server
+        run: |
+          URL=$(sed -n "s/^export const LIVE_SYNC_URL = '\(.*\)';/\1/p" assets/js/config.js)
+          if [ -z "$URL" ]; then echo "Live sync is not switched on; nothing to check."; exit 0; fi
+          node scripts/check-live-sync.mjs "$URL"
