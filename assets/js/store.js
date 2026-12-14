@@ -911,6 +911,22 @@ export function mergeShared(remote) {
   emit({ remote: true });
 }
 
+/**
+ * Take the household's state from live sync. Live sync has already decided,
+ * record by record, which edit wins, so this simply replaces those fields.
+ */
+export function replaceShared(fields) {
+  state = { ...state };
+  for (const [key, value] of Object.entries(fields)) {
+    if (key in state && key !== 'prefs') state[key] = value;
+  }
+  // A person this phone was filtering by may have been removed elsewhere.
+  if (state.prefs.person !== 'all' && !state.people.some((p) => p.id === state.prefs.person)) {
+    state.prefs = { ...state.prefs, person: 'all' };
+  }
+  emit({ remote: true });
+}
+
 /** Tombstones only need to outlive the sync window; 30 days is generous. */
 function pruneTombstones(removed) {
   const cutoff = Date.now() - 30 * 86_400_000;

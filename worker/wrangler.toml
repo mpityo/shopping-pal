@@ -1,0 +1,17 @@
+# Shopping Pal live sync. Deployed by .github/workflows/deploy-sync.yml.
+name = "shopping-pal-sync"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+
+[vars]
+# The site's origin. Local development (localhost) is always allowed.
+ALLOWED_ORIGINS = "https://mpityo.github.io"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+# SQLite-backed Durable Objects are the ones on Cloudflare's free plan.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

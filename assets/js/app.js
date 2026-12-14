@@ -160,8 +160,9 @@ function renderSyncStatus() {
   const labels = {
     locked: 'Shared list — needs the invite link',
     syncing: 'Syncing…',
-    ok: 'Shared list in sync',
+    ok: status.live ? 'Shared list — live' : 'Shared list in sync',
     readonly: 'Shared list — read-only',
+    offline: 'Shared list — offline, changes saved here',
     error: 'Shared list — sync problem',
   };
 
@@ -317,7 +318,7 @@ async function consumeSharedReceipt() {
 // ── Boot ─────────────────────────────────────────────────────────────────
 
 window.addEventListener('hashchange', () => {
-  if (consumeInviteKey()) sync.resume();
+  if (consumeInviteKey()) openShared();
   consumeSharedList();
   consumeSharedReceipt();
   render();
@@ -380,9 +381,15 @@ consumeSharedList();
 render();
 consumeSharedReceipt();
 
+/** Live sync when it is deployed, the GitHub file otherwise. */
+async function openShared() {
+  if (sync.liveAvailable() && (await sync.startLive())) return true;
+  return sync.resume();
+}
+
 // Open the shared list: either from a key just handed over by an invite link,
 // or one this device already had.
-sync.resume().then((opened) => {
+openShared().then((opened) => {
   if (opened) return;
   if (sync.needsUnlock()) {
     toast('The shared list needs its invite link on this device', {
