@@ -11,6 +11,8 @@ import { renderDeals } from './views/deals.js';
 import { renderTrends } from './views/trends.js';
 import { renderSettings } from './views/settings.js';
 import { openImporter } from './views/receipts.js';
+import { openHandoff } from './views/handoff.js';
+import { decodeHandoff } from './handoff.js';
 
 // Route ids are unchanged from Shopping Pal so saved links and invites work.
 const ROUTES = [
@@ -321,6 +323,27 @@ function consumeSharedList() {
 }
 
 /**
+ * Items offered by another app, such as the nutrition app (spec 17). They are
+ * shown on a confirm sheet; nothing is added until someone says so.
+ */
+function consumeHandoff() {
+  const params = hashParams();
+  const payload = params.get('add');
+  if (!payload) return;
+
+  // Drop only the offer, so a reload doesn't ask again; keep an invite key.
+  const key = params.get('k');
+  history.replaceState(null, '', `${location.pathname}#/list${key ? `?k=${key}` : ''}`);
+
+  const offer = decodeHandoff(payload);
+  if (!offer) {
+    toast('That link didn’t have any items Cartload could read');
+    return;
+  }
+  openHandoff(ctx, offer);
+}
+
+/**
  * Collect a receipt shared in from Android.
  *
  * The share arrives as a POST, which only the service worker can receive; it
@@ -385,6 +408,7 @@ window.addEventListener('hashchange', (event) => {
   consumeSharedList();
   consumeSharedReceipt();
   render();
+  consumeHandoff();
   window.scrollTo({ top: 0 });
 });
 
@@ -449,6 +473,7 @@ consumeInviteKey();
 consumeSharedList();
 render();
 consumeSharedReceipt();
+consumeHandoff();
 
 // The iPhone swipe back (spec 06): in the Home Screen app only. In a Safari
 // tab Safari's own swipe does it, and on Android it would fight the system's
