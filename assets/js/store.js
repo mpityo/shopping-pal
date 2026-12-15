@@ -9,6 +9,7 @@ import { CATALOG, DEFAULT_PEOPLE } from './data/catalog.js';
 import { DEPARTMENTS } from './data/departments.js';
 import * as S from './stores.js';
 import { normalize, localDate } from './util.js';
+import * as L from './list-logic.js';
 
 const KEY = 'shopping-pal.v1';
 const listeners = new Set();
@@ -341,11 +342,15 @@ export function clearList() {
 /**
  * Archive the checked items as a completed trip. That history is the only
  * source for every trend in Insights, so unchecked items are left on the list
- * rather than silently recorded as bought.
+ * rather than silently recorded as bought. Spec 19: the trip says which store
+ * it was (the one this phone was shopping), and Finish can be undone.
  */
+let lastFinish = null; // { tripId, entries: { id: list entry } }
+
 export function finishTrip(date = new Date()) {
   const bought = listEntries().filter((e) => e.checked);
   if (!bought.length) return null;
+  const where = currentStore()?.name || null;
   const trip = {
     id: `trip-${date.getTime()}`,
     date: localDate(date),
@@ -354,17 +359,71 @@ export function finishTrip(date = new Date()) {
       name: e.name,
       qty: e.qty ?? 1,
       dept: e.dept,
+      ...(where ? { store: where } : {}),
     })),
+    ...(where ? { stores: [where] } : {}),
   };
   state.trips.push(trip);
   state.trips.sort((a, b) => a.date.localeCompare(b.date));
   const now = Date.now();
+  lastFinish = { tripId: trip.id, entries: {} };
   for (const e of bought) {
+    lastFinish.entries[e.id] = state.list[e.id];
     delete state.list[e.id];
     state.listRemoved[e.id] = now;
   }
   emit();
   return trip;
+}
+
+/** Undo on Finish's toast: the trip goes, and its items are back on the list, checked. */
+export function undoFinish(tripId) {
+  if (!lastFinish || lastFinish.tripId !== tripId) return false;
+  const now = Date.now();
+  state.trips = state.trips.filter((t) => t.id !== tripId);
+  if (!state.tripsRemoved.includes(tripId)) state.tripsRemoved.push(tripId);
+  for (const [id, entry] of Object.entries(lastFinish.entries)) {
+    if (state.list[id]) continue; // added again since: leave the newer entry alone
+    state.list[id] = { ...entry, checked: true, updatedAt: now };
+    delete state.listRemoved[id];
+  }
+  lastFinish = null;
+  emit();
+  return true;
+}
+
+// ── Heading out (spec 19) ────────────────────────────────────────────────
+
+const PHONE_KEY = 'shopping-pal.phone';
+let phone = null;
+
+/** A random id for this phone, kept out of backups so a restore can't copy it. */
+export function phoneId() {
+  if (phone) return phone;
+  try {
+    phone = localStorage.getItem(PHONE_KEY);
+    if (!phone) {
+      phone = Math.random().toString(36).slice(2, 10);
+      localStorage.setItem(PHONE_KEY, phone);
+    }
+  } catch {
+    phone ||= Math.random().toString(36).slice(2, 10);
+  }
+  return phone;
+}
+
+/** Start Shopping says so to the other phones; Done and Finish take it back. */
+export function setShopping(on) {
+  const key = L.shopKey(phoneId());
+  if (on) state.deptOverrides[key] = { by: me() || null, at: Date.now() };
+  else if (state.deptOverrides[key]) delete state.deptOverrides[key];
+  else return;
+  emit();
+}
+
+/** The other phones shopping right now, newest first. */
+export function othersShopping(now = Date.now()) {
+  return L.othersShopping(state.deptOverrides, phoneId(), now);
 }
 
 /** Record a trip that already happened, entered from memory. */

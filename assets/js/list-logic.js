@@ -249,3 +249,70 @@ export function storeCount(left, picked) {
   if (!left) return `All ${plural(picked, 'item')} picked up`;
   return picked ? `${left} left · ${picked} picked up` : `${plural(left, 'item')} to get`;
 }
+
+/**
+ * What Finish says (spec 19): "13 of 13 picked up", or
+ * "11 of 13 picked up. 2 stay on the list." No celebration copy.
+ */
+export function finishLine(picked, total) {
+  const left = total - picked;
+  const head = `${picked} of ${total} picked up`;
+  return left > 0 ? `${head}. ${left} ${left === 1 ? 'stays' : 'stay'} on the list.` : head;
+}
+
+/**
+ * Deals are tied to the store you shop (spec 19): a Publix BOGO only counts
+ * as a deal when this phone is shopping a Publix. `storeName` is the store in
+ * use; `dealStoreName` the ad's store ("Publix"), or a hand-added deal's.
+ * A deal with no store (added by hand, left blank) counts everywhere.
+ */
+export function dealsAtStore(storeName, dealStoreName) {
+  const at = String(dealStoreName || '').trim().toLowerCase();
+  if (!at) return true;
+  const here = String(storeName || '').trim().toLowerCase();
+  if (!here) return false;
+  const word = at.split(/\s+/)[0];
+  return here.includes(word) || at.includes(here.split(/\s+/)[0]);
+}
+
+/**
+ * "Heading out" (spec 19). A phone that taps Start Shopping on a shared list
+ * leaves a small note in deptOverrides, the field that already syncs as 'd'
+ * records, under `@shop/<phone>`: { by, at }. Older phones only read plain
+ * department ids, so they ignore it, and Done or Finish deletes it.
+ */
+export const SHOP_PREFIX = '@shop/';
+/** A shop older than this is taken to be over, in case a phone never said so. */
+export const SHOP_FOR_MS = 3 * 60 * 60_000;
+
+export const shopKey = (phone) => `${SHOP_PREFIX}${phone}`;
+
+/** The other phones shopping now, newest first: [{ phone, by, at }]. */
+export function othersShopping(overrides = {}, myPhone = '', now = Date.now()) {
+  const out = [];
+  for (const [key, value] of Object.entries(overrides || {})) {
+    if (!key.startsWith(SHOP_PREFIX) || !value || typeof value !== 'object') continue;
+    const phone = key.slice(SHOP_PREFIX.length);
+    if (phone === myPhone) continue;
+    const at = Number(value.at) || 0;
+    if (now - at > SHOP_FOR_MS || at - now > 5 * 60_000) continue;
+    out.push({ phone, by: value.by ?? null, at });
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
+
+/** "Matt is shopping. Add anything now." */
+export function headingOutLine(name) {
+  return `${name || 'Someone'} is shopping. Add anything now.`;
+}
+
+/**
+ * The number on the List tab and the app icon (spec 19): every item before
+ * a shop starts, then what's left once something is checked or the phone is
+ * in the store. 0 clears the badge.
+ */
+export function badgeCount(entries, inStore = false) {
+  const left = entries.filter((e) => !e.checked).length;
+  const started = inStore || entries.some((e) => e.checked);
+  return started ? left : entries.length;
+}

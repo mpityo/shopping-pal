@@ -1,12 +1,13 @@
 import { h, toast } from '../util.js';
 import * as store from '../store.js';
 import * as sync from '../sync.js';
-import { sortKey, groupEntries, inStorePlan, plural, ago, storeCount } from '../list-logic.js';
+import { sortKey, groupEntries, inStorePlan, ago, storeCount, finishLine } from '../list-logic.js';
 import { lastRemoteCheck } from '../presence.js';
 import { addBox } from './add-box.js';
 import { entryRow, sortControl, groupContext } from './list.js';
-import { confirmSheet } from './sheet.js';
-import { dealsByItem } from './deal-info.js';
+import { actionSheet } from './sheet.js';
+import { dealsByItem, dealsHere, dealHere } from './deal-info.js';
+import { openItemSheet } from './item-sheet.js';
 import { storeChip } from './store-picker.js';
 
 /**
@@ -35,7 +36,19 @@ export function renderInStore(ctx) {
   const picked = entries.filter((e) => e.checked).length;
   const plan = inStorePlan(groupEntries(entries, sort, groupContext()));
 
-  const rows = (g) => g.items.map((entry) => entryRow(ctx, entry, { deal: deals.get(entry.id), sort }));
+  // Deals count only at the store they're for (spec 19).
+  const here = dealsHere(ctx);
+  const dealFor = (id) => {
+    const d = deals.get(id);
+    return dealHere(d, ctx.deals) ? d : null;
+  };
+  // Spec 19: in a group you're not standing in, a long press offers Move to This Aisle.
+  const hold = (g) =>
+    sort === 'dept' && plan.current && g !== plan.current ? (entry) => moveHere(ctx, entry, plan.current) : null;
+  const rows = (g) =>
+    g.items.map((entry) =>
+      entryRow(ctx, entry, { deal: dealFor(entry.id), sort, dealsHere: here, onHold: hold(g) }),
+    );
 
   return h(
     'div',
@@ -134,6 +147,32 @@ export function renderInStore(ctx) {
   );
 }
 
+/**
+ * Fix an aisle from the store (spec 19): the item moves to the department
+ * you're standing in, for good, as the item sheet's Aisle does. Undo puts it back.
+ */
+function moveHere(ctx, entry, current) {
+  const item = store.itemById(entry.id);
+  if (!item) return;
+  actionSheet(
+    [
+      {
+        label: `Move to This Aisle · ${current.label}`,
+        onSelect: () => {
+          const before = { dept: item.dept, deptSet: item.deptSet ?? false };
+          store.updateItem(item.id, { dept: current.key, deptSet: true });
+          toast(`${item.name} is in ${current.label} from now on`, {
+            action: 'Undo',
+            onAction: () => store.updateItem(item.id, before),
+          });
+        },
+      },
+      { label: 'Details', onSelect: () => openItemSheet(ctx, item.id, { mode: 'list' }) },
+    ],
+    { label: item.name },
+  );
+}
+
 function toggle(ctx, key) {
   if (opened.has(key)) opened.delete(key);
   else opened.add(key);
@@ -184,23 +223,16 @@ function shopperName(by) {
   return (by && by !== store.me() && store.shownName(by)) || 'Someone';
 }
 
-async function finish(ctx, picked, total) {
-  const left = total - picked;
-  const yes = await confirmSheet({
-    title: 'Finish this trip?',
-    message: `${plural(picked, 'item')} ${picked === 1 ? 'is' : 'are'} recorded as bought today and cleared from the list.${
-      left ? ` ${plural(left, 'item')} you didn’t check ${left === 1 ? 'stays' : 'stay'} on the list.` : ''
-    }`,
-    yes: 'Finish',
-    no: 'Not Yet',
-  });
-  if (!yes) return;
+/**
+ * Finish (spec 19) asks nothing: it saves the trip (date, store, what was
+ * checked), leaves the store, and says plainly what happened, with Undo.
+ */
+function finish(ctx, picked, total) {
   const trip = store.finishTrip();
   ctx.leaveShopping();
-  if (trip) {
-    toast(`Trip saved: ${plural(trip.items.length, 'item')}`, {
-      action: 'Trends',
-      onAction: () => ctx.go('trends'),
-    });
-  }
+  if (!trip) return;
+  toast(finishLine(picked, total), {
+    action: 'Undo',
+    onAction: () => store.undoFinish(trip.id),
+  });
 }
