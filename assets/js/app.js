@@ -6,6 +6,7 @@ import { renderList } from './views/list.js';
 import { renderInStore } from './views/in-store.js';
 import { findStoreHere } from './views/store-picker.js';
 import { installEdgeSwipe, standalone } from './swipe-back.js';
+import { showBadge } from './badge.js';
 import { renderBrowse } from './views/browse.js';
 import { renderDeals } from './views/deals.js';
 import { renderTrends } from './views/trends.js';
@@ -202,7 +203,7 @@ document.addEventListener('visibilitychange', () => {
 function renderNav() {
   // Spec 19: once a shop starts, the badge says what's left, on the tab and the app icon.
   const listCount = badgeCount(store.listEntries(), store.getState().prefs.inStore);
-  appBadge(listCount);
+  showBadge(listCount);
   clear(navHost).append(
     ...ROUTES.filter((route) => !route.sheet).map((route) => {
       const icon = h('span', { class: 'tab__icon', 'aria-hidden': 'true' });
@@ -223,15 +224,6 @@ function renderNav() {
       );
     }),
   );
-}
-
-/** The app icon's badge, where the phone allows one. 0 clears it. */
-let badgeShown = null;
-function appBadge(n) {
-  if (n === badgeShown || !('setAppBadge' in navigator)) return;
-  badgeShown = n;
-  const done = n ? navigator.setAppBadge(n) : navigator.clearAppBadge();
-  done?.catch?.(() => {});
 }
 
 /**

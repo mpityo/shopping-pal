@@ -54,6 +54,7 @@ const SHELL = [
   'assets/js/items-logic.js',
   'assets/js/presence.js',
   'assets/js/motion.js',
+  'assets/js/badge.js',
   'assets/js/row-swipe.js',
   'assets/js/swipe-back.js',
   'assets/js/views/add-box.js',
