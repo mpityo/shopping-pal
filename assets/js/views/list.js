@@ -6,7 +6,7 @@ import { SORTS, sortKey, groupEntries, listSummary, plural, adKey } from '../lis
 import { addBox } from './add-box.js';
 import { openItemSheet, removeWithUndo } from './item-sheet.js';
 import { actionSheet, confirmSheet } from './sheet.js';
-import { dealsByItem, dealTag } from './deal-info.js';
+import { dealsByItem, dealTag, dealStore } from './deal-info.js';
 import { attachRowSwipe } from '../row-swipe.js';
 
 /**
@@ -30,7 +30,7 @@ export function renderList(ctx) {
     { class: 'list-page' },
     pageHead(ctx, 'List', '', { actions: [moreButton(ctx, entries)] }),
     addBox(ctx, { id: 'quick-add', placement: 'top' }),
-    shopCard(ctx, entries, dealIds),
+    shopCard(ctx, entries, dealIds, dealStore(ctx.deals)),
     dealsRow(ctx, entries, deals),
     entries.length ? sortControl(sort) : null,
     entries.length && !groups.length
@@ -69,12 +69,12 @@ export function groupContext() {
 /** The store route is a Walmart Neighborhood Market layout (data/departments.js). */
 const STORE_NAME = 'Walmart Neighborhood';
 
-function shopCard(ctx, entries, dealIds) {
+function shopCard(ctx, entries, dealIds, dealsAt) {
   const s = listSummary(entries, dealIds);
   if (!s.count) {
     return h('div', { class: 'shop-card shop-card--empty' }, h('div', { class: 'shop-card__title' }, 'Nothing on the list'));
   }
-  const sub = [STORE_NAME, s.onDeal ? `${s.onDeal} on BOGO` : null, s.picked ? `${s.picked} picked up` : null]
+  const sub = [STORE_NAME, s.onDeal ? `${s.onDeal} on BOGO${dealsAt ? ` at ${dealsAt}` : ''}` : null, s.picked ? `${s.picked} picked up` : null]
     .filter(Boolean)
     .join(' · ');
   return h(
@@ -115,7 +115,7 @@ function dealsRow(ctx, entries, deals) {
       'button',
       { class: 'deals-row__main', type: 'button', onClick: () => ctx.go('deals') },
       dealTag(),
-      h('span', { class: 'deals-row__text' }, `${count} of your regulars ${count === 1 ? 'is' : 'are'} BOGO`),
+      h('span', { class: 'deals-row__text' }, bogoLine(count, dealStore(ctx.deals))),
       h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'),
     ),
     h(
@@ -129,6 +129,11 @@ function dealsRow(ctx, entries, deals) {
       '×',
     ),
   );
+}
+
+/** "3 things you buy are BOGO at Publix". */
+export function bogoLine(count, at) {
+  return `${plural(count, 'thing')} you buy ${count === 1 ? 'is' : 'are'} BOGO${at ? ` at ${at}` : ''}`;
 }
 
 // ── Sort ─────────────────────────────────────────────────────────────────

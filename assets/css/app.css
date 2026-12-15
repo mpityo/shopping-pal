@@ -3076,3 +3076,18 @@ body.is-edge-swiping:has(#save-banner:not([hidden])) #app {
     display: none !important;
   }
 }
+
+/* Deals (spec 08): which item a deal is for, and why */
+.deal-for {
+  color: var(--ink-2);
+}
+
+.deal-why {
+  font-size: 12px;
+  white-space: normal;
+}
+
+.deal-not {
+  font-size: 14px;
+  padding-right: 4px;
+}

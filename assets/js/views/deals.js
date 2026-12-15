@@ -1,10 +1,11 @@
 import { h, matchScore, modal, toast, pluralize } from '../util.js';
 import { pageHead } from './frame.js';
 import * as store from '../store.js';
-import { allDeals, matchDealsToCatalog, feedAgeDays, isStale } from '../deals-data.js';
+import { allDeals, matchDealsToCatalog, strongMatches, feedAgeDays, isStale } from '../deals-data.js';
+import { declineKey } from '../deal-match.js';
 import { adLine, dealSummary, plural, updatedOn } from '../list-logic.js';
 import { roundAdd } from './round-add.js';
-import { dealTag } from './deal-info.js';
+import { dealStore } from './deal-info.js';
 import { actionSheet, openSheet, confirmSheet } from './sheet.js';
 
 /**
@@ -19,22 +20,23 @@ export function renderDeals(ctx) {
   const state = store.getState();
   const feed = ctx.deals;
   const onList = new Set(Object.keys(state.list));
-  const matches = matchDealsToCatalog(feed, store.items(), state.manualDeals);
-
-  // One row per item you buy (its first deal), and the deals nothing matched.
-  const byItem = new Map();
-  for (const m of matches) if (!byItem.has(m.item.id)) byItem.set(m.item.id, m);
+  // One match per item you buy, its best, things you've bought first (spec 08).
+  const matches = matchDealsToCatalog(feed, store.items(), state.manualDeals, { trips: state.trips });
+  const strong = strongMatches(matches);
+  const close = matches.filter((m) => m.strength !== 'strong');
   const matchedDeals = new Set(matches.map((m) => dealKey(m.deal)));
   const everything = allDeals(feed, state.manualDeals);
   const others = everything.filter((d) => !matchedDeals.has(dealKey(d)));
 
   const hit = (text) => !query || matchScore(text, query) > 0;
-  const yours = [...byItem.values()]
-    .filter((m) => hit(`${m.item.name} ${m.deal.title} ${m.deal.brand ?? ''}`))
-    .sort((a, b) => a.item.name.localeCompare(b.item.name));
+  const shown = (m) => hit(`${m.item.name} ${m.deal.title} ${m.deal.brand ?? ''}`);
+  const yours = strong.filter(shown);
+  const maybe = close.filter(shown);
   const rest = others.filter((d) => hit(`${d.title} ${d.brand ?? ''} ${d.category ?? ''}`));
 
-  const summary = dealSummary(matches, onList);
+  // Add All and the count take strong matches only.
+  const summary = dealSummary(strong, onList);
+  const at = dealStore(feed);
 
   return h(
     'div',
@@ -49,7 +51,7 @@ export function renderDeals(ctx) {
           h(
             'p',
             { class: 'deal-summary__text' },
-            h('strong', {}, `${plural(summary.count, 'thing')} you buy ${summary.count === 1 ? 'is' : 'are'} BOGO`),
+            h('strong', {}, `${plural(summary.count, 'thing')} you buy ${summary.count === 1 ? 'is' : 'are'} BOGO${at ? ` at ${at}` : ''}`),
             summary.onList ? h('span', {}, `${summary.onList} already on your list`) : null,
           ),
           summary.toAdd.length
@@ -64,26 +66,8 @@ export function renderDeals(ctx) {
 
     everything.length ? searchField(ctx) : null,
 
-    yours.length
-      ? group(
-          'You Buy These',
-          yours.length,
-          yours.map((m) =>
-            dealRow({
-              title: m.item.name,
-              sub: m.deal.title,
-              add: roundAdd({
-                onList: onList.has(m.item.id),
-                name: m.item.name,
-                onAdd: () => {
-                  store.addToList(m.item.id, { note: BOGO_NOTE });
-                  toast(`Added ${m.item.name}`, { action: 'Undo', onAction: () => store.removeFromList(m.item.id) });
-                },
-              }),
-            }),
-          ),
-        )
-      : null,
+    yours.length ? group('For Things You Buy', yours.length, yours.map((m) => matchRow(m, onList))) : null,
+    maybe.length ? group('Close Matches', maybe.length, maybe.map((m) => matchRow(m, onList))) : null,
 
     rest.length
       ? group(
@@ -99,8 +83,46 @@ export function renderDeals(ctx) {
         )
       : null,
 
-    !yours.length && !rest.length ? emptyDeals(feed) : null,
+    !yours.length && !maybe.length && !rest.length ? emptyDeals(feed) : null,
   );
+}
+
+/**
+ * A deal matched to something you buy: the deal as the ad names it, then
+ * which of your items it is for, then why. + adds your item; Not This
+ * stops the pairing for good.
+ */
+function matchRow(m, onList) {
+  return dealRow({
+    title: m.deal.title,
+    sub: `For ${m.item.name}`,
+    why: m.reason,
+    add: roundAdd({
+      onList: onList.has(m.item.id),
+      name: m.item.name,
+      onAdd: () => {
+        store.addToList(m.item.id, { note: BOGO_NOTE });
+        toast(`Added ${m.item.name}`, { action: 'Undo', onAction: () => store.removeFromList(m.item.id) });
+      },
+    }),
+    trailing: h(
+      'button',
+      {
+        class: 'link-btn deal-not',
+        type: 'button',
+        'aria-label': `Not this: ${m.deal.title} is not ${m.item.name}`,
+        onClick: () => {
+          const key = declineKey(m.deal);
+          store.declineDeal(m.item.id, key);
+          toast(`Won't match this to ${m.item.name} again`, {
+            action: 'Undo',
+            onAction: () => store.restoreDeal(m.item.id, key),
+          });
+        },
+      },
+      'Not This',
+    ),
+  });
 }
 
 function searchField(ctx) {
@@ -153,7 +175,7 @@ function group(title, count, rows) {
   );
 }
 
-function dealRow({ title, sub, add }) {
+function dealRow({ title, sub, why = null, add, trailing = null }) {
   return h(
     'li',
     { class: 'irow' },
@@ -165,9 +187,10 @@ function dealRow({ title, sub, add }) {
         'span',
         { class: 'lrow__text' },
         h('span', { class: 'lrow__name' }, title),
-        sub ? h('span', { class: 'lrow__sub' }, sub) : null,
+        sub ? h('span', { class: 'lrow__sub deal-for' }, sub) : null,
+        why ? h('span', { class: 'lrow__sub deal-why' }, why) : null,
       ),
-      dealTag(),
+      trailing,
     ),
   );
 }
@@ -193,6 +216,9 @@ function moreButton(ctx, state) {
             { label: 'Add a Deal by Hand', onSelect: () => addDealByHand(ctx) },
             state.manualDeals.length
               ? { label: `Deals Added by Hand (${state.manualDeals.length})`, onSelect: () => manualDeals() }
+              : null,
+            store.declinedDeals().length
+              ? { label: `Matches Turned Down (${store.declinedDeals().length})`, onSelect: () => turnedDown() }
               : null,
             {
               label: 'Open the Publix Ad',
@@ -255,6 +281,56 @@ function manualDeals() {
     if (old) old.replaceWith(draw(sheet.close));
   });
   sheet.dialog.addEventListener('close', () => unsubscribe());
+}
+
+/** Every "Not This", each with Restore. */
+function turnedDown() {
+  const draw = (close) => {
+    const rows = store.declinedDeals();
+    return h(
+      'div',
+      { class: 'manual-deals' },
+      h(
+        'div',
+        { class: 'sheet__head' },
+        h('h2', { class: 'sheet__title' }, 'Matches Turned Down'),
+        h('button', { class: 'sheet__done', type: 'button', onClick: () => close() }, 'Done'),
+      ),
+      rows.length
+        ? h(
+            'ul',
+            { class: 'ios-group' },
+            rows.map(({ item, key }) =>
+              h(
+                'li',
+                { class: 'ios-row' },
+                h(
+                  'span',
+                  { class: 'ios-row__main' },
+                  h('span', { class: 'ios-row__title' }, sentenceCase(key)),
+                  h('span', { class: 'ios-row__sub' }, `Not ${item.name}`),
+                ),
+                h(
+                  'button',
+                  { class: 'link-btn', type: 'button', onClick: () => store.restoreDeal(item.id, key) },
+                  'Restore',
+                ),
+              ),
+            ),
+          )
+        : h('p', { class: 'quiet-empty' }, 'None left.'),
+    );
+  };
+  const sheet = openSheet(draw, { label: 'Matches turned down', className: 'sheet--page' });
+  const unsubscribe = store.subscribe(() => {
+    const old = sheet.dialog.querySelector('.manual-deals');
+    if (old) old.replaceWith(draw(sheet.close));
+  });
+  sheet.dialog.addEventListener('close', () => unsubscribe());
+}
+
+function sentenceCase(text) {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
 /** Only when something is off with the ad: partial, old, national, or missing. */

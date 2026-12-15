@@ -553,6 +553,30 @@ export function updateItem(id, patch) {
   emit();
 }
 
+/**
+ * "Not This" on a deal (spec 08): this item won't be matched to that deal
+ * again. Kept on the item, keyed by the deal's wording so it holds when the
+ * same deal comes back in a later ad, and shared like an aisle fix.
+ */
+export function declineDeal(itemId, dealKey) {
+  const item = itemById(itemId);
+  if (!item || !dealKey) return;
+  const declined = new Set(item.dealsDeclined ?? []);
+  declined.add(dealKey);
+  updateItem(itemId, { dealsDeclined: [...declined] });
+}
+
+export function restoreDeal(itemId, dealKey) {
+  const item = itemById(itemId);
+  if (!item) return;
+  updateItem(itemId, { dealsDeclined: (item.dealsDeclined ?? []).filter((k) => k !== dealKey) });
+}
+
+/** Every "Not This", as { item, key }. */
+export function declinedDeals() {
+  return items().flatMap((item) => (item.dealsDeclined ?? []).map((key) => ({ item, key })));
+}
+
 export function archiveItem(id) {
   const idx = state.customs.findIndex((c) => c.id === id);
   if (idx >= 0) state.customs.splice(idx, 1);
