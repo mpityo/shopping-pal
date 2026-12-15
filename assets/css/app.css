@@ -2747,3 +2747,332 @@ body.is-edge-swiping:has(#save-banner:not([hidden])) #app {
     transform: none !important;
   }
 }
+
+/* ==========================================================================
+   Items, Deals, Trends and Settings (spec 07): plain rows with a round +,
+   inset lists, and Settings rows that each open a page.
+   ========================================================================== */
+
+/* The round + on Items and Deals rows; "On List" once it is */
+.round-add {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.round-add:active {
+  background: var(--brand-strong);
+}
+
+.round-add--on {
+  cursor: default;
+  width: auto;
+  padding: 0 2px;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.irow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-left: 16px;
+  min-height: 52px;
+  list-style: none;
+}
+
+.irow + .irow::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 58px;
+  height: 0.5px;
+  background: var(--line);
+}
+
+.irow__main {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 16px 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.irow__main:active {
+  background: var(--fill);
+}
+
+.irow__main--static {
+  cursor: default;
+}
+
+.irow__main--static:active {
+  background: transparent;
+}
+
+.addbox__glass {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 16px;
+}
+
+/* Deals: how many things you buy are on BOGO */
+.deal-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 1.25rem;
+  border-radius: var(--radius-lg);
+  background: var(--deal-tint);
+  color: #111;
+}
+
+.deal-summary__text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.deal-summary__text span {
+  font-size: 13px;
+  color: #4a4a4a;
+}
+
+.deal-summary .btn {
+  flex: none;
+}
+
+.link-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  flex: none;
+  padding: 6px 0 6px 8px;
+  color: var(--brand);
+}
+
+.link-btn--danger {
+  color: var(--alert);
+}
+
+/* A sheet that is a whole page: Spending, Past Trips, Deals Added by Hand */
+.sheet--page {
+  min-height: calc(100dvh - env(safe-area-inset-top) - 24px);
+}
+
+.sheet--page .card {
+  border: 0;
+  border-radius: var(--radius-lg);
+}
+
+/* Trends */
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 1.25rem;
+}
+
+.tile {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tile__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.tile__big {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.tile__sub {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.tbars {
+  padding: 6px 0;
+}
+
+.tbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "label value"
+    "track track";
+  gap: 4px 12px;
+  padding: 8px 16px;
+  list-style: none;
+}
+
+.tbar__label {
+  grid-area: label;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tbar__value {
+  grid-area: value;
+  color: var(--ink-3);
+}
+
+.tbar__track {
+  grid-area: track;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.tbar__fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--brand);
+}
+
+.tsize {
+  padding: 6px 16px 10px;
+}
+
+.summary .card__body {
+  padding-top: 0.5rem;
+}
+
+.summary__text {
+  margin: 0 0 0.5rem;
+  line-height: 1.45;
+}
+
+.summary__note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+/* Settings: rows that each open a page */
+.ios-row--nav {
+  cursor: pointer;
+}
+
+.ios-row--nav:active {
+  background: var(--fill);
+}
+
+.ios-row--nav .ios-row__value {
+  margin-left: auto;
+}
+
+.ios-row__input--left {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+}
+
+.ios-row__input--left:focus {
+  outline: 0;
+}
+
+.subpage-head {
+  margin: 0 0 1rem;
+}
+
+.subpage-head h2 {
+  margin: 4px 0 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.back-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  padding: 6px 0;
+  margin-left: -4px;
+  color: var(--brand);
+  font-size: 17px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.back-btn span {
+  font-size: 26px;
+  line-height: 0.8;
+}
+
+.page-note {
+  margin: 0 16px 10px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.settings-page .card {
+  border: 0;
+  border-radius: var(--radius-lg);
+}
+
+.android .round-add,
+.android .back-btn,
+.android .link-btn {
+  font-family: Roboto, var(--sans);
+}
+
+@media print {
+  .round-add,
+  .deal-summary .btn {
+    display: none !important;
+  }
+}

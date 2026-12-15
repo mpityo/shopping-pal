@@ -290,15 +290,15 @@ function openReview(ctx, parsed) {
   }
 
   function noteFor(row) {
-    if (row.status === 'duplicate') return 'already recorded with a price';
-    if (row.status === 'enrich') return 'you checked this off, adding the price';
-    if (row.confidence === 'created') return 'new catalog item';
-    if (row.confidence === 'alias') return 'learned previously';
-    if (row.confidence === 'high') return 'matched';
-    if (row.confidence === 'ai-high') return 'best guess, worth a glance';
-    if (row.confidence === 'ai-low') return 'best guess, please check';
-    if (row.confidence === 'low') return 'unsure, please check';
-    return 'no match, pick one';
+    if (row.status === 'duplicate') return 'Already recorded with a price';
+    if (row.status === 'enrich') return 'You checked this off, adding the price';
+    if (row.confidence === 'created') return 'New catalog item';
+    if (row.confidence === 'alias') return 'Learned previously';
+    if (row.confidence === 'high') return 'Matched';
+    if (row.confidence === 'ai-high') return 'Best guess, worth a glance';
+    if (row.confidence === 'ai-low') return 'Best guess, please check';
+    if (row.confidence === 'low') return 'Unsure, please check';
+    return 'No match, pick one';
   }
 
   /** Rows the fuzzy matcher could not place, and so worth spending a call on. */
@@ -671,6 +671,7 @@ function openReview(ctx, parsed) {
                 date: dateInput.value,
                 store: storeSelect.value,
                 totalCents: parsed.totalCents,
+                savingsCents: parsed.discountCents || null,
                 fingerprint,
                 lines: kept.map((r) => ({
                   itemId: r.itemId,

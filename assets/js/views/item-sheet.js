@@ -1,6 +1,6 @@
 import { h, toast } from '../util.js';
 import * as store from '../store.js';
-import { openSheet } from './sheet.js';
+import { openSheet, confirmSheet } from './sheet.js';
 import { dealsByItem, dealTag, dealLine } from './deal-info.js';
 
 /**
@@ -8,7 +8,8 @@ import { dealsByItem, dealTag, dealLine } from './deal-info.js';
  * aisle, so the rows themselves stay clean.
  *
  *   mode 'list':    the item is on the list; Remove from List at the end
- *   mode 'catalog': from Items (spec 07); Add to List at the end
+ *   mode 'catalog': from Items (spec 07); the name can be changed, and it
+ *                   ends with Add to List and Remove from Items
  *
  * The aisle is the item's department. It's marked as guessed until someone
  * sets it here, and setting it changes the item, not just this week's entry.
@@ -25,7 +26,7 @@ export function openItemSheet(ctx, id, { mode = 'list' } = {}) {
   unsubscribe = store.subscribe(() => {
     if (!sheet.dialog.open) return;
     const entry = store.getState().list[id];
-    if (mode === 'list' && !entry) {
+    if ((mode === 'list' && !entry) || !store.itemById(id)) {
       sheet.close();
       return;
     }
@@ -33,10 +34,9 @@ export function openItemSheet(ctx, id, { mode = 'list' } = {}) {
     const old = sheet.dialog.querySelector('.item-sheet');
     if (!old) return;
     const active = document.activeElement;
-    if (active?.id === 'sheet-note' && old.contains(active)) {
-      // Swap everything but the note field.
-      const freshNote = fresh.querySelector('#sheet-note');
-      freshNote?.replaceWith(active);
+    if ((active?.id === 'sheet-note' || active?.id === 'sheet-name') && old.contains(active)) {
+      // Swap everything but the field being typed in.
+      fresh.querySelector(`#${active.id}`)?.replaceWith(active);
     }
     old.replaceWith(fresh);
   });
@@ -72,6 +72,26 @@ function body(ctx, id, mode, close) {
       else store.updateItem(id, { note: value });
     },
   });
+
+  const nameInput =
+    mode === 'catalog'
+      ? h('input', {
+          type: 'text',
+          id: 'sheet-name',
+          class: 'ios-row__input',
+          value: item.name,
+          'aria-label': 'Name',
+          enterkeyhint: 'done',
+          onKeydown: (e) => {
+            if (e.key === 'Enter') e.target.blur();
+          },
+          onChange: (e) => {
+            const value = e.target.value.trim();
+            if (value) store.updateItem(id, { name: value });
+            else e.target.value = item.name;
+          },
+        })
+      : null;
 
   const forSelect = h(
     'select',
@@ -146,6 +166,9 @@ function body(ctx, id, mode, close) {
             ),
           )
         : null,
+      nameInput
+        ? h('label', { class: 'ios-row', for: 'sheet-name' }, h('span', { class: 'ios-row__label' }, 'Name'), nameInput)
+        : null,
       h('label', { class: 'ios-row', for: 'sheet-for' }, h('span', { class: 'ios-row__label' }, 'For'), forSelect),
       h('label', { class: 'ios-row', for: 'sheet-note' }, h('span', { class: 'ios-row__label' }, 'Note'), note),
     ),
@@ -185,6 +208,34 @@ function body(ctx, id, mode, close) {
             onList ? 'On List' : 'Add to List',
           ),
     ),
+    mode === 'catalog'
+      ? h(
+          'div',
+          { class: 'ios-group' },
+          h(
+            'button',
+            {
+              class: 'ios-row ios-row--button ios-row--danger',
+              type: 'button',
+              onClick: async () => {
+                const yes = await confirmSheet({
+                  title: `Remove ${item.name}?`,
+                  message: 'It leaves Items and the list. Past trips keep it.',
+                  yes: 'Remove',
+                  no: 'Keep',
+                  danger: true,
+                });
+                if (!yes) return;
+                close(() => {
+                  store.archiveItem(id);
+                  toast(`Removed ${item.name} from Items`);
+                });
+              },
+            },
+            'Remove from Items',
+          ),
+        )
+      : null,
   );
 }
 

@@ -55,6 +55,7 @@ const SHELL = [
   'assets/js/views/deal-info.js',
   'assets/js/views/in-store.js',
   'assets/js/views/item-sheet.js',
+  'assets/js/views/round-add.js',
   'assets/js/views/sheet.js',
 ];
 

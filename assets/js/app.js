@@ -48,6 +48,18 @@ const ctx = {
     if (history.state?.fromTab) history.back();
     else ctx.go(lastTab);
   },
+  /** Each Settings row opens its own page (spec 07), one history step deeper. */
+  openSettingsPage(id) {
+    location.hash = `#/settings?p=${encodeURIComponent(id)}`;
+  },
+  closeSettingsPage() {
+    if (history.state?.fromSettings) history.back();
+    else {
+      history.replaceState(null, '', `${location.pathname}#/settings`);
+      render();
+      window.scrollTo({ top: 0 });
+    }
+  },
   /** In-store mode is its own history entry too (spec 06), and is remembered until Done or Finish. */
   startShopping() {
     store.setPref('inStore', true);
@@ -359,6 +371,10 @@ window.addEventListener('hashchange', (event) => {
   if (/#\/settings/.test(location.hash) && !/#\/settings/.test(old)) {
     history.replaceState({ fromTab: true }, '');
   }
+  // A Settings page opened from the Settings list, so Back steps back to it.
+  if (SETTINGS_PAGE.test(location.hash) && /^#\/settings\/?$/.test(old)) {
+    history.replaceState({ fromSettings: true }, '');
+  }
   // In-store mode, likewise, so Done steps back to the List.
   if (SHOP_HASH.test(location.hash) && !SHOP_HASH.test(old)) {
     history.replaceState({ fromTab: true }, '');
@@ -422,6 +438,7 @@ store.subscribe((state, meta = {}) => {
 sync.subscribe(() => renderSyncStatus());
 
 const SHOP_HASH = /^#\/list\?(?:.*&)?shop(?:&|=|$)/;
+const SETTINGS_PAGE = /^#\/settings\?(?:.*&)?p=/;
 
 // Reopening the app mid-shop goes back to in-store mode until Done or Finish.
 if (store.getState().prefs.inStore && currentRoute() === 'list' && !location.hash.includes('?')) {
