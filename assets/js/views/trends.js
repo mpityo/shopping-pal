@@ -678,7 +678,7 @@ function spendCard(ctx, trips) {
           { class: 'dept-note' },
           'No prices recorded yet. Importing a receipt captures what each item cost, which is what fills this in.',
         ),
-        h('button', { class: 'btn btn--sm btn--primary', onClick: () => openImporter(ctx) }, 'Import a receipt'),
+        h('button', { class: 'btn btn--sm btn--primary', onClick: () => openImporter(ctx) }, 'Import a Receipt'),
       ),
     );
   }

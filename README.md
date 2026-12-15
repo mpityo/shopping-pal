@@ -39,14 +39,18 @@ full-width tab bar and the system back gesture. The icon is drawn in
 
 ## Importing receipts
 
-Three ways in:
+Receipts come in by upload or the phone's share sheet. There is no email
+address to forward them to.
 
-- **Share it from Android.** Once the app is installed to the home screen it
-  appears in the system share sheet. Share a receipt PDF straight from Gmail or
-  the store's app and the importer opens with it already loaded.
-- **Trends → Import a receipt**, then choose a PDF or photo. Emailed receipts
-  are usually text PDFs, and their text is read directly, as accurate as
-  pasting.
+- **Trends → Import a Receipt → Choose a PDF or Photo.** Receipt PDFs have a
+  text layer that is read directly, as accurate as pasting. On iPhone the
+  picker offers the photo library, the camera and Files.
+- **Share it from Android.** Once the app is on the home screen it appears in
+  the system share sheet. Share a receipt PDF from the store's app or a mail
+  app and the importer opens with it already loaded.
+- **On iPhone, Save to Files first.** iOS doesn't list Home Screen web apps in
+  the share sheet, so share the receipt to Save to Files (or Save Image), then
+  choose it in Cartload.
 - **Paste the text.** Always works, needs nothing downloaded.
 
 Everything is read on your device. PDFs and photos are never uploaded; only the

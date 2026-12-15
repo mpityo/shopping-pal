@@ -3363,3 +3363,30 @@ body.is-edge-swiping:has(#save-banner:not([hidden])) #app {
 .this-phone__chips {
   margin: 0 16px 8px;
 }
+
+/* Import a Receipt (spec 14): upload first, pasting folded away */
+.receipt-pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin-bottom: 0.5rem;
+  cursor: pointer;
+}
+
+#receipt-photo:focus-visible + .receipt-pick {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.receipt-paste {
+  margin: 0.25rem 0 1rem;
+}
+
+.receipt-paste summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}

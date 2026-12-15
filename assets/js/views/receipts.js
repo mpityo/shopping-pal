@@ -14,6 +14,8 @@ import { h, modal, toast, pluralize, matchScore, localDate } from '../util.js';
 import * as store from '../store.js';
 import {
   parseReceipt,
+  sharePlatform,
+  shareHint,
   matchLines,
   formatMoney,
   aliasKey,
@@ -62,21 +64,30 @@ export async function extractText(file, onStatus = () => {}) {
 export function openImporter(ctx, { initialFile = null, initialText = '' } = {}) {
   const textarea = h('textarea', {
     id: 'receipt-text',
-    rows: 10,
-    placeholder:
-      'Paste the receipt text here.\n\nPublix and Walmart both email receipts, and both apps show them. Copy the whole thing, including the totals.',
+    rows: 8,
+    placeholder: 'Paste the whole receipt from the store’s app, including the totals.',
     style: { fontFamily: 'var(--mono)', fontSize: '0.8rem' },
   });
 
   const fileInput = h('input', {
     type: 'file',
     id: 'receipt-photo',
+    class: 'visually-hidden',
     accept: 'application/pdf,image/*,text/plain',
     onChange: (e) => e.target.files?.[0] && readFile(e.target.files[0]),
   });
 
   const status = h('p', { class: 'hint' });
   const error = h('p', { class: 'hint', style: { color: 'var(--alert)' } });
+  const how = shareHint(sharePlatform(navigator.userAgent));
+
+  // Pasting is the fallback, so it starts folded unless text was shared in.
+  const pasteBox = h(
+    'details',
+    { class: 'receipt-paste', open: Boolean(initialText) },
+    h('summary', {}, 'Paste the Text Instead'),
+    h('div', { class: 'field' }, h('label', { for: 'receipt-text', class: 'visually-hidden' }, 'Receipt text'), textarea),
+  );
 
   async function readFile(file) {
     error.textContent = '';
@@ -88,9 +99,11 @@ export function openImporter(ctx, { initialFile = null, initialText = '' } = {})
       if (!text.trim()) {
         error.textContent =
           'Nothing readable came out of that. Try better light for a photo, or paste the text instead.';
+        pasteBox.open = true;
         return;
       }
       textarea.value = text;
+      pasteBox.open = true;
       toast('Receipt read. Check the text, then continue');
     } catch (err) {
       status.textContent = '';
@@ -102,29 +115,30 @@ export function openImporter(ctx, { initialFile = null, initialText = '' } = {})
   if (initialText) textarea.value = initialText;
 
   const dialog = modal(
-    'Import a receipt',
+    'Import a Receipt',
     h(
       'div',
       {},
       h(
         'p',
         { class: 'hint' },
-        'Turns a receipt into a recorded trip, so the trends have real history to work from. Photos are read on your device and never uploaded.',
+        'Turns a receipt into a recorded trip, so Trends has real history. It’s read on this phone and never uploaded.',
       ),
-      h('div', { class: 'field' }, h('label', { for: 'receipt-text' }, 'Receipt text'), textarea),
       h(
         'div',
         { class: 'field' },
-        h('label', { for: 'receipt-photo' }, '…or choose a PDF or photo'),
+        fileInput,
+        h('label', { for: 'receipt-photo', class: 'btn btn--primary receipt-pick' }, 'Choose a PDF or Photo'),
         h(
           'p',
           { class: 'hint' },
-          'Emailed receipts are usually PDFs, and their text is read directly, so they’re as accurate as pasting. Photos of thermal paper need correcting more often. On Android you can share a receipt straight into this app from the share menu.',
+          'Receipt PDFs are read directly, so they’re as accurate as pasting. Photos of paper receipts need correcting more often.',
         ),
-        fileInput,
+        how ? h('p', { class: 'hint' }, how) : null,
       ),
       status,
       error,
+      pasteBox,
       h(
         'div',
         { class: 'btn-row' },
@@ -135,15 +149,16 @@ export function openImporter(ctx, { initialFile = null, initialText = '' } = {})
             onClick: () => {
               const parsed = parseReceipt(textarea.value);
               if (!parsed.lines.length) {
-                error.textContent =
-                  'No item lines found. Make sure the text includes the item names with their prices.';
+                error.textContent = textarea.value.trim()
+                  ? 'No item lines found. Make sure the text includes the item names with their prices.'
+                  : 'Choose a receipt or paste its text first.';
                 return;
               }
               dialog.close();
               openReview(ctx, parsed);
             },
           },
-          'Read the receipt',
+          'Read the Receipt',
         ),
         h('button', { class: 'btn btn--ghost', onClick: () => dialog.close() }, 'Cancel'),
       ),
