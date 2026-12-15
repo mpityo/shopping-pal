@@ -28,9 +28,16 @@ export function attachRowSwipe(row, slide, onRemove) {
   let open = false;
   let suppressClick = false;
 
+  let hideTimer = 0;
+  // Remove sits behind the row only while the row is moved, so its red never
+  // shows at a group's rounded corners when the row is at rest.
   const place = (x, animate) => {
     slide.style.transition = animate ? 'transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1)' : 'none';
     slide.style.transform = x ? `translate3d(${x}px, 0, 0)` : '';
+    clearTimeout(hideTimer);
+    if (x) row.classList.add('is-moved');
+    else if (animate) hideTimer = setTimeout(() => row.classList.remove('is-moved'), 240);
+    else row.classList.remove('is-moved');
   };
   const setOpen = (value) => {
     open = value;

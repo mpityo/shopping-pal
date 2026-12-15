@@ -56,3 +56,12 @@ test('a row the other phone added fades in once, and a first sync stays still', 
 test('motion is in the offline shell', () => {
   assert.match(read('sw.js'), /'assets\/js\/motion\.js'/);
 });
+
+test('Remove stays hidden behind a row at rest', () => {
+  const css = readFileSync(new URL('../assets/css/app.css', import.meta.url), 'utf8');
+  const swipe = readFileSync(new URL('../assets/js/row-swipe.js', import.meta.url), 'utf8');
+  assert.match(css, /\.lrow__remove \{[^}]*visibility: hidden;/);
+  assert.match(css, /\.lrow\.is-moved \.lrow__remove \{\s*visibility: visible;/);
+  assert.match(swipe, /classList\.add\('is-moved'\)/);
+  assert.match(swipe, /classList\.remove\('is-moved'\)/);
+});
