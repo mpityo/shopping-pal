@@ -360,3 +360,29 @@ export function classifyAgainstTrip(rows, existingLines) {
 export function sumCents(lines) {
   return lines.reduce((total, l) => total + (l.priceCents ?? 0) * 1, 0);
 }
+
+// ── Getting a receipt in (spec 14) ───────────────────────────────────────
+
+/** Which phone this is, for the one line on how to get a receipt in. */
+export function sharePlatform(userAgent = '') {
+  if (/Android/i.test(userAgent)) return 'android';
+  if (/iPhone|iPad|iPod/i.test(userAgent)) return 'ios';
+  return 'other';
+}
+
+/**
+ * Receipts come in by upload or the phone's share sheet, never by email
+ * (Matt, Dec 14). Android lists an installed Cartload in the share sheet
+ * (the manifest's share_target); iOS doesn't let a Home Screen web app
+ * appear there, so on iPhone the way in is Save to Files or Photos, then
+ * Choose a PDF or Photo.
+ */
+export function shareHint(platform) {
+  if (platform === 'android') {
+    return 'You can also share a receipt from another app’s share menu and pick Cartload, once Cartload is on your home screen.';
+  }
+  if (platform === 'ios') {
+    return 'iPhone doesn’t list Cartload in the share sheet. From the receipt, tap Share, then Save to Files (or Save Image), and choose it here.';
+  }
+  return null;
+}

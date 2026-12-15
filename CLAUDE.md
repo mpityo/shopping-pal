@@ -32,6 +32,7 @@ The household grocery list, shared live between two phones: Matt's iPhone and an
 - Done: spec 12, Items chips and sort (PR 21): All, Due Soon, On Deal, Bought Before, and Aisle, A to Z, Last Bought, in `assets/js/items-logic.js` (DOM-free, tested). Due Soon uses the same 0.85 rule as Buy Again; On Deal uses `dealsByItem`. Kept per phone in `prefs.itemsFilter` and `prefs.itemsSort`.
 - Fix (PR 22): `sw.js` installs a new version with `cache: 'reload'`, so it never caches the old files that GitHub Pages leaves in the browser's HTTP cache for ten minutes.
 - Done: spec 13, names on live activity (PR 23): each phone picks its person once (`prefs.me`, per phone); new list entries carry `by` and checks carry `checkedBy`, inside the existing `l:` records, so "shopping too" and "Added by" use real names. Placeholder names still show as "Someone".
+- Done: spec 14, receipts by upload and the share sheet (PR 24): Import a Receipt leads with Choose a PDF or Photo, pasting is folded away, and one line says how to share in: Android's share sheet (already worked), or on iPhone Save to Files first, because iOS has no share target for Home Screen web apps. No email import.
 - Design board (pass 1 and the approved pass 2): https://claude.ai/artifact/HWGnCsAKdfC8Md516Xk8Bw
 
 ## Next
@@ -41,7 +42,7 @@ Matt's directions (Dec 15, 2026):
 - **Receipts come in by upload or the phone's share sheet, with no email address.** He doesn't want an address with Pinload in it, so drop the receipts-by-email idea. The share target (`/share-receipt` in `sw.js`) and Import a Receipt are the way in.
 - **The apps stay separate but talk to each other.** Pinload (mpityo/gym-pal) feeds calories to a separate nutrition app, which recommends foods and meals and can put the food they need onto the Cartload list. Cartload needs a way for a sibling app to add items; that needs its own spec.
 
-Queued in the task: receipts by upload and the share sheet only (spec 14).
+Nothing else queued in the task. The sibling-app hand-off above needs its own spec when Matt is ready.
 
 ## Recommendations
 
