@@ -21,7 +21,7 @@
 
 ## Deals tied to the store
 
-- A BOGO counts as a deal only when the store this phone is shopping is the ad's store (`dealsAtStore`): the shelf tag on rows, the Start Shopping card's "on BOGO" count, and in store mode. A deal added by hand carries its own store; one with no store counts everywhere. A "BOGO" note shows as the note, not the tag, at another store.
+- A BOGO counts as a deal only when the store this phone is shopping is the ad's store (`dealsAtStore`): the shelf tag on rows, the Start Shopping card's "on BOGO" count, and in store mode. A deal added by hand carries its own store; one with no store counts everywhere. A "BOGO" note shows as the note, not the tag, at another store. A note that names its store ("BOGO at Publix") goes by that store even before the ad loads (`noteDealHere`); a bare "BOGO" follows the ad.
 - The List's deals row keeps its count ("3 things you buy are BOGO") and now says the store and end date under it: "Publix · ends Tuesday".
 
 ## Fix an aisle from the store

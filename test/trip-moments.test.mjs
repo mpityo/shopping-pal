@@ -130,3 +130,15 @@ test('the deals row says the store and when the ad ends', () => {
   assert.match(src, /deals-row__sub/);
   assert.match(src, /ends \$\{ends\}/);
 });
+
+test('a BOGO note goes by the store it names, ad or not', async () => {
+  const { noteDealHere, listSummary } = await import('../assets/js/list-logic.js');
+  assert.equal(noteDealHere('BOGO at Publix', 'Walmart Neighborhood Market'), false);
+  assert.equal(noteDealHere('BOGO at Publix', 'Publix Super Market', false), true);
+  assert.equal(noteDealHere('BOGO', 'Walmart', true), true);
+  assert.equal(noteDealHere('BOGO', 'Walmart', false), false);
+  assert.equal(noteDealHere('small', 'Publix'), false);
+  const entries = [{ id: 'a', note: 'BOGO at Publix' }, { id: 'b', note: 'BOGO' }, { id: 'c' }];
+  assert.equal(listSummary(entries).onDeal, 2);
+  assert.equal(listSummary(entries, new Set(), (n) => noteDealHere(n, 'Walmart', true)).onDeal, 1);
+});
