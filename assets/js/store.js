@@ -470,6 +470,64 @@ export function importReceipt({ date, store, lines, totalCents = null, savingsCe
   return trip;
 }
 
+/** An import's trip: made by importReceipt, which always records its stores. */
+const IMPORT_ID = /^trip-\d{4}-\d{2}-\d{2}-/;
+
+/**
+ * Spec 16: two phones importing receipts for the same day each made a trip
+ * before hearing about the other's, so one outing showed as two. Imports fold
+ * into the day's first trip, just as importReceipt does on one phone. Every
+ * phone works this out the same way from the same trips, so they agree.
+ * Returns the same array when there is nothing to fold.
+ */
+export function foldSameDayReceipts(trips) {
+  const sorted = [...trips].sort(
+    (a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)),
+  );
+  const first = new Map();
+  const folded = new Set();
+  const out = [];
+  for (const trip of sorted) {
+    const target = first.get(trip.date);
+    if (!target) {
+      const copy = { ...trip, items: [...(trip.items ?? [])] };
+      first.set(trip.date, copy);
+      out.push(copy);
+      continue;
+    }
+    if (!IMPORT_ID.test(String(trip.id)) || !Array.isArray(trip.stores)) {
+      out.push(trip);
+      continue;
+    }
+    foldTrip(target, trip);
+    folded.add(trip.id);
+  }
+  return folded.size ? out : trips;
+}
+
+function foldTrip(target, source) {
+  for (const line of source.items ?? []) {
+    const unpriced = target.items.findIndex((i) => i.id === line.id && i.priceCents == null);
+    if (unpriced >= 0 && line.priceCents != null) {
+      target.items[unpriced] = { ...target.items[unpriced], priceCents: line.priceCents, store: line.store, qty: line.qty };
+      continue;
+    }
+    const same = target.items.some(
+      (i) => i.id === line.id && i.store === line.store && i.priceCents === line.priceCents && i.qty === line.qty,
+    );
+    if (!same) target.items.push(line);
+  }
+  target.stores = [...new Set(target.items.map((i) => i.store).filter(Boolean))];
+  for (const [field, total] of [
+    ['totalsByStore', 'totalCents'],
+    ['savingsByStore', 'savingsCents'],
+  ]) {
+    if (!source[field]) continue;
+    target[field] = { ...(target[field] || {}), ...source[field] };
+    target[total] = Object.values(target[field]).reduce((a, b) => a + b, 0);
+  }
+}
+
 // ── Bought, but not in the catalog ───────────────────────────────────────
 
 /**
@@ -1062,6 +1120,13 @@ export function replaceShared(fields) {
     state.prefs = { ...state.prefs, person: 'all' };
   }
   emit({ remote: true });
+  // Spec 16: same-day imports from two phones become one trip. This is a
+  // change of this phone's own, so live sync sends it on.
+  const trips = foldSameDayReceipts(state.trips);
+  if (trips !== state.trips) {
+    state = { ...state, trips };
+    emit();
+  }
 }
 
 /** Tombstones only need to outlive the sync window; 30 days is generous. */
