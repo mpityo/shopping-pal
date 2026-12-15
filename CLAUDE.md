@@ -35,3 +35,14 @@ The household grocery list, shared live between two phones: Matt's iPhone and an
 1. **Later, small:** names on "shopping too" and "Alex added" second lines need live sync to carry a device or person name.
 2. **Once both phones show Live:** remove the old GitHub vault sync (`sync.js` GitHub path, the token screens in `views/sharing.js`, and `data/vault.json` writes). That needs its own spec.
 3. **Later ideas (not started):** auto-import receipts forwarded to an address on pinloaded.com (Cloudflare Email Routing), and whether nutrition belongs in Cartload or in a separate sibling app.
+
+## Recommendations (from the audit and design reviews)
+
+- **Audit:** the 17 issues and the sync proposal are in https://claude.ai/artifact/QMX7cvegDN9CAvCqdjPthh. Specs 02 to 04 fixed the sync and data-safety ones. Check it for anything still open.
+- **Design rules Matt set:** the list comes first. Deals use yellow shelf tags, never the red accent. The current aisle is shown by an outline, not a pin or bar. No current feature gets dropped.
+- **Sync status strings** in `live.js` and `sync.js` still contain em dashes. Fix them with the vault removal.
+- **Domain:** move the worker from `shopping-pal-sync.mpityo.workers.dev` to `sync.pinloaded.com` (a custom domain on the same Cloudflare account). Consider hosting the app at `list.pinloaded.com`.
+- **Receipts:** Publix and Walmart have no public purchase API. Forward their e-receipt emails to an address like `receipts@pinloaded.com`, handled by Cloudflare Email Routing and a Worker that feeds the existing review screen. Keep share-a-photo for paper receipts.
+- **Pinload:** for now the two apps share only the look and the domain, with no data link. Ask Matt before linking them.
+- **Nutrition:** undecided. It could be a Cartload feature or a third sibling app (working name "Nutrition Pal"; check any name for clashes). Ask Matt first.
+- **App Store:** not planned. If that changes, reserve "Cartload" in App Store Connect and run a USPTO search, because a Shopify plugin uses the name.
