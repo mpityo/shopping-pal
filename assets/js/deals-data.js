@@ -9,7 +9,8 @@
  * If the feed is missing or stale, that is shown honestly rather than hidden,
  * and deals can always be typed in by hand from the paper ad.
  */
-import { normalize } from './util.js';
+import { matchDeals } from './deal-match.js';
+import { itemStats } from './insights.js';
 
 const FEED_URL = new URL('../../data/bogos.json', import.meta.url);
 
@@ -62,89 +63,18 @@ export function allDeals(feed, manualDeals = []) {
   return [...manual, ...fetched];
 }
 
-/** Words too generic to justify a match on their own. */
-const STOPWORDS = new Set([
-  'the', 'and', 'or', 'of', 'with', 'for', 'in', 'a', 'an', 'free', 'buy',
-  'one', 'get', 'bogo', 'sale', 'save', 'off', 'oz', 'ct', 'lb', 'pack',
-  'assorted', 'varieties', 'selected', 'select', 'publix', 'brand', 'size',
-  'family', 'value', 'fresh', 'new', 'all', 'natural', 'original', 'each',
-]);
-
 /**
- * Words that are real content but too generic to carry a match on their own —
- * they are usually the modifier in a compound, not the thing being sold.
- * Without this, "Bounty Paper Towels" matches Toilet paper and Parchment
- * paper, and "Barilla Penne Pasta" matches Pasta sauce.
+ * Link deals to the things you buy (spec 08). The rules are in deal-match.js.
+ *
+ * Returns one match per item: { item, deal, strength: 'strong' | 'close',
+ * reason, stat }. Pass `trips` so things you've bought before rank first and
+ * the reason can say so.
  */
-const WEAK_ALONE = new Set([
-  'paper', 'plastic', 'pasta', 'sauce', 'mix', 'powder', 'spray', 'wipes',
-  'bag', 'bags', 'towel', 'towels', 'cup', 'cups', 'roll', 'rolls', 'bar',
-  'bars', 'sliced', 'ground', 'frozen', 'cooked', 'light', 'whole',
-  // Category nouns that appear in half the ad. Real matches share more than
-  // one word anyway — "Tostitos Tortilla Chips" still hits "tortilla chips" —
-  // whereas alone these turned "DORITOS, CHEETOS or SUN CHIPS" into a match
-  // for blue corn tortilla chips, and "Starbucks Coffee & Protein" into one
-  // for protein salad mix.
-  'chips', 'protein', 'coffee', 'juice', 'milk', 'cheese', 'bread', 'water',
-  'snack', 'snacks', 'oatmeal', 'instant', 'single', 'drink', 'drinks',
-  'soft', 'less', 'any',
-]);
-
-function contentWords(text) {
-  return normalize(text)
-    .split(' ')
-    .filter((w) => w.length > 2 && !STOPWORDS.has(w));
+export function matchDealsToCatalog(feed, catalog, manualDeals = [], { trips = [] } = {}) {
+  return matchDeals(allDeals(feed, manualDeals), catalog, { stats: itemStats(trips) });
 }
 
-/**
- * Link deals to catalog items by shared content words.
- *
- * Deliberately conservative: matching on a single short word turns "Bacon
- * bits" into a match for every bacon deal in the ad, so a match needs either a
- * multi-word overlap or one distinctive word of five characters or more.
- */
-export function matchDealsToCatalog(feed, catalog, manualDeals = []) {
-  const deals = allDeals(feed, manualDeals);
-  if (!deals.length || !catalog.length) return [];
-
-  // Item name only: including the subcategory made every item in "Pasta &
-  // Sauces" match any deal with the word "pasta" in it.
-  const indexed = catalog.map((item) => ({
-    item,
-    words: new Set(contentWords(item.name)),
-  }));
-
-  const matches = [];
-  const seen = new Set();
-
-  for (const deal of deals) {
-    const dealWords = new Set(contentWords(`${deal.title} ${deal.brand ?? ''}`));
-    if (!dealWords.size) continue;
-
-    for (const { item, words } of indexed) {
-      const shared = [...words].filter((w) => dealWords.has(w));
-      if (!shared.length) continue;
-
-      const strong = shared.some((w) => w.length >= 5 && !WEAK_ALONE.has(w));
-      if (shared.length < 2 && !strong) continue;
-
-      const key = `${item.id}::${deal.id ?? deal.title}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-
-      matches.push({
-        item,
-        deal,
-        score: shared.length * 10 + Math.max(...shared.map((w) => w.length)),
-        shared,
-      });
-    }
-  }
-
-  // Keep only the best deal per catalog item so the list stays readable.
-  const best = new Map();
-  for (const m of matches.sort((a, b) => b.score - a.score)) {
-    if (!best.has(m.item.id)) best.set(m.item.id, m);
-  }
-  return [...best.values()];
+/** Only the matches sure enough for a shelf tag, a count or Add All. */
+export function strongMatches(matches) {
+  return matches.filter((m) => m.strength === 'strong');
 }
