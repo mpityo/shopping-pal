@@ -3,11 +3,22 @@ import { pageHead } from './frame.js';
 import * as store from '../store.js';
 import * as sync from '../sync.js';
 import { SECTIONS } from '../data/catalog.js';
-import { SORTS, sortKey, groupEntries, shoppingOrder, listSummary, plural, adKey, leftLabel } from '../list-logic.js';
+import {
+  SORTS,
+  sortKey,
+  groupEntries,
+  shoppingOrder,
+  listSummary,
+  plural,
+  adKey,
+  leftLabel,
+  endsOn,
+  headingOutLine,
+} from '../list-logic.js';
 import { addBox } from './add-box.js';
 import { openItemSheet, removeWithUndo } from './item-sheet.js';
 import { actionSheet, confirmSheet } from './sheet.js';
-import { dealsByItem, dealTag, dealStore } from './deal-info.js';
+import { dealsByItem, dealTag, dealStore, dealsHere, dealHere } from './deal-info.js';
 import { attachRowSwipe } from '../row-swipe.js';
 import { storeChip } from './store-picker.js';
 
@@ -20,7 +31,10 @@ export function renderList(ctx) {
   const state = store.getState();
   const prefs = state.prefs;
   const entries = store.listEntries();
-  const deals = dealsByItem(ctx.deals);
+  const allDeals = dealsByItem(ctx.deals);
+  // Spec 19: a deal is only claimed on the List when this phone shops that store.
+  const here = dealsHere(ctx);
+  const deals = new Map([...allDeals].filter(([, d]) => dealHere(d, ctx.deals)));
   const dealIds = new Set([...deals.keys()]);
   const sort = sortKey(prefs.groupBy);
 
@@ -32,9 +46,10 @@ export function renderList(ctx) {
     { class: 'list-page' },
     pageHead(ctx, 'List', '', { actions: [moreButton(ctx, entries)] }),
     addBox(ctx, { id: 'quick-add', placement: 'top' }),
+    headingOut(),
     whoCard(ctx),
-    shopCard(ctx, entries, dealIds, dealStore(ctx.deals)),
-    dealsRow(ctx, entries, deals),
+    shopCard(ctx, entries, dealIds, here ? dealStore(ctx.deals) : null, here),
+    dealsRow(ctx, entries, allDeals),
     entries.length ? sortControl(sort) : null,
     entries.length && !groups.length
       ? h(
@@ -65,7 +80,9 @@ export function renderList(ctx) {
         h(
           'ul',
           { class: 'ios-group lgroup__rows' },
-          shoppingOrder(g.items).map((entry) => entryRow(ctx, entry, { deal: deals.get(entry.id), sort, swipe: true })),
+          shoppingOrder(g.items).map((entry) =>
+            entryRow(ctx, entry, { deal: deals.get(entry.id), sort, swipe: true, dealsHere: here }),
+          ),
         ),
       ),
     ),
@@ -78,8 +95,10 @@ export function groupContext() {
 
 // ── The card that starts a shop ──────────────────────────────────────────
 
-function shopCard(ctx, entries, dealIds, dealsAt) {
+function shopCard(ctx, entries, dealIds, dealsAt, here = true) {
   const s = listSummary(entries, dealIds);
+  // "BOGO" in a note only counts at the store the deals are for, like the feed's.
+  if (!here) s.onDeal = entries.filter((e) => dealIds.has(e.id)).length;
   if (!s.count) {
     return h('div', { class: 'shop-card shop-card--empty' }, h('div', { class: 'shop-card__title' }, 'Nothing on the list'));
   }
@@ -161,6 +180,8 @@ function dealsRow(ctx, entries, deals) {
   const onList = new Set(entries.map((e) => e.id));
   const count = [...deals.keys()].filter((id) => !onList.has(id)).length;
   if (!count) return null;
+  // Spec 19: the second line says the store and when the ad ends.
+  const where = dealsWhen(ctx.deals);
   return h(
     'div',
     { class: 'deals-row' },
@@ -168,7 +189,12 @@ function dealsRow(ctx, entries, deals) {
       'button',
       { class: 'deals-row__main', type: 'button', onClick: () => ctx.go('deals') },
       dealTag(),
-      h('span', { class: 'deals-row__text' }, bogoLine(count, dealStore(ctx.deals))),
+      h(
+        'span',
+        { class: 'deals-row__text' },
+        h('span', { class: 'deals-row__title' }, bogoLine(count)),
+        where ? h('span', { class: 'deals-row__sub' }, where) : null,
+      ),
       h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'),
     ),
     h(
@@ -184,9 +210,33 @@ function dealsRow(ctx, entries, deals) {
   );
 }
 
-/** "3 things you buy are BOGO at Publix". */
+/** "Publix · ends Tuesday". */
+function dealsWhen(feed) {
+  const at = dealStore(feed);
+  if (!at) return '';
+  const ends = endsOn(feed.validThrough);
+  return ends ? `${at} · ends ${ends}` : at;
+}
+
+/** "3 things you buy are BOGO", with "at Publix" where there's room for no second line. */
 export function bogoLine(count, at) {
   return `${plural(count, 'thing')} you buy ${count === 1 ? 'is' : 'are'} BOGO${at ? ` at ${at}` : ''}`;
+}
+
+// ── Heading out (spec 19) ────────────────────────────────────────────────
+
+/** "Matt is shopping. Add anything now.", while the other phone is in the store. */
+function headingOut() {
+  if (!sync.isLive()) return null;
+  const [other] = store.othersShopping();
+  if (!other) return null;
+  const name = other.by && other.by !== store.me() ? store.shownName(other.by) : null;
+  return h(
+    'div',
+    { class: 'heading-out', role: 'status' },
+    h('span', { class: 'too__dot', 'aria-hidden': 'true' }),
+    h('span', {}, headingOutLine(name)),
+  );
 }
 
 // ── Sort ─────────────────────────────────────────────────────────────────
@@ -216,8 +266,9 @@ export function sortControl(sort) {
  * A round check, the name, an optional second line, ×2 and a shelf tag.
  * Tap the check to check it, the row for its sheet; swipe left to remove.
  */
-export function entryRow(ctx, entry, { deal = null, sort = 'dept', swipe = false } = {}) {
-  const noteIsDeal = /^bogo( at publix)?$/i.test((entry.note || '').trim());
+export function entryRow(ctx, entry, { deal = null, sort = 'dept', swipe = false, dealsHere = true, onHold = null } = {}) {
+  // A "BOGO" note is shown as the tag, but only at the store the deals are for (spec 19).
+  const noteIsDeal = dealsHere && /^bogo( at publix)?$/i.test((entry.note || '').trim());
   const second = [
     entry.note && !noteIsDeal ? entry.note : null,
     entry.person && sort !== 'person' ? `For ${personLabel(entry.person)}` : null,
@@ -225,7 +276,7 @@ export function entryRow(ctx, entry, { deal = null, sort = 'dept', swipe = false
   ]
     .filter(Boolean)
     .join(' · ');
-  const onDeal = deal || /bogo/i.test(entry.note || '');
+  const onDeal = deal || (dealsHere && /bogo/i.test(entry.note || ''));
 
   const slide = h(
     'div',
@@ -257,9 +308,11 @@ export function entryRow(ctx, entry, { deal = null, sort = 'dept', swipe = false
     ),
   );
 
+  if (onHold) attachHold(slide.querySelector('.lrow__main'), () => onHold(entry));
+
   const row = h(
     'li',
-    { class: `lrow${entry.checked ? ' is-checked' : ''}` },
+    { class: `lrow${entry.checked ? ' is-checked' : ''}`, 'data-id': entry.id },
     swipe
       ? h(
           'button',
@@ -307,6 +360,55 @@ function checkOff(entry, box) {
       sinking.delete(entry.id);
       store.toggleChecked(entry.id);
     }, SINK_MS),
+  );
+}
+
+/**
+ * A long press (spec 19). iPhone Safari has no contextmenu for a long press
+ * on a button, so a timer does it; Android's contextmenu is used too, once.
+ * The tap that ends a hold doesn't also open the item sheet.
+ */
+const HOLD_MS = 500;
+
+function attachHold(el, fn) {
+  if (!el) return;
+  let timer = null;
+  let start = null;
+  let fired = 0;
+  const fire = () => {
+    if (Date.now() - fired < 800) return;
+    fired = Date.now();
+    navigator.vibrate?.(10);
+    fn();
+  };
+  const cancel = () => {
+    clearTimeout(timer);
+    timer = null;
+  };
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    start = { x: e.clientX, y: e.clientY };
+    cancel();
+    timer = setTimeout(fire, HOLD_MS);
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (timer && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) cancel();
+  });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(type, cancel);
+  el.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    cancel();
+    fire();
+  });
+  el.addEventListener(
+    'click',
+    (e) => {
+      if (Date.now() - fired < 800) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    },
+    true,
   );
 }
 

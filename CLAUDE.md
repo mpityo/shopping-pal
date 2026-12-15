@@ -38,6 +38,7 @@ The household grocery list, shared live between two phones: Matt's iPhone and an
 - Done: spec 16, same-day receipts from two phones (PR 27): after live sync brings in trips, receipt imports fold into the day's first trip, the same rule one phone uses, so every phone agrees. List trips and past trips are never folded.
 - Done: spec 17, add from another app (PR 28): `#/list?add=<base64url JSON>` opens a confirm sheet; nothing is added without a press. Format in the spec; builder in assets/js/handoff.js.
 - Done: spec 18, live sync at sync.pinloaded.com (PRs 29, 30). The app itself stays at mpityo.github.io; moving it would lose each phone's storage.
+- Done: spec 19, trip moments (PR 31): Finish asks nothing, saves the store on the trip and has Undo (`store.undoFinish`); the List tab and app icon badge (`setAppBadge`) count what's left once a shop starts (`badgeCount`); deals count only at the ad's store (`dealsAtStore`, `dealHere` in `views/deal-info.js`) and the deals row says "Publix · ends Tuesday"; a long press in store mode offers Move to This Aisle; "Matt is shopping. Add anything now." on the other phone from a `@shop/<phone>` key in `deptOverrides` (a 'd' record, ignored by stores).
 - Design board (pass 1 and the approved pass 2): https://claude.ai/artifact/HWGnCsAKdfC8Md516Xk8Bw
 
 ## Next

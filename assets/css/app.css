@@ -2160,6 +2160,34 @@ body.in-sheet main {
 
 .deals-row__text {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Spec 19: the store and the ad's end date, under the count */
+.deals-row__sub {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+/* Spec 19: "Matt is shopping. Add anything now." on the other phone */
+.heading-out {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 1rem;
+  padding: 10px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  font-size: 15px;
+}
+
+/* Long press offers Move to This Aisle (spec 19): no text callout under the thumb */
+.store-page .lrow__main {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .deals-row__close {

@@ -13,6 +13,7 @@ import { renderSettings } from './views/settings.js';
 import { openImporter } from './views/receipts.js';
 import { openHandoff } from './views/handoff.js';
 import { decodeHandoff } from './handoff.js';
+import { badgeCount } from './list-logic.js';
 
 // Route ids are unchanged from Shopping Pal so saved links and invites work.
 const ROUTES = [
@@ -66,12 +67,15 @@ const ctx = {
   /** In-store mode is its own history entry too (spec 06), and is remembered until Done or Finish. */
   startShopping() {
     store.setPref('inStore', true);
+    // Spec 19: the other phone sees "Matt is shopping. Add anything now."
+    if (sync.isLive()) store.setShopping(true);
     location.hash = '#/list?shop';
     // Spec 10: a saved store within 400 m becomes this trip's store.
     findStoreHere();
   },
   leaveShopping() {
     if (store.getState().prefs.inStore) store.setPref('inStore', false);
+    store.setShopping(false);
     if (!shopping()) return;
     if (history.state?.fromTab) history.back();
     else {
@@ -182,7 +186,9 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function renderNav() {
-  const listCount = store.listCount();
+  // Spec 19: once a shop starts, the badge says what's left, on the tab and the app icon.
+  const listCount = badgeCount(store.listEntries(), store.getState().prefs.inStore);
+  appBadge(listCount);
   clear(navHost).append(
     ...ROUTES.filter((route) => !route.sheet).map((route) => {
       const icon = h('span', { class: 'tab__icon', 'aria-hidden': 'true' });
@@ -203,6 +209,15 @@ function renderNav() {
       );
     }),
   );
+}
+
+/** The app icon's badge, where the phone allows one. 0 clears it. */
+let badgeShown = null;
+function appBadge(n) {
+  if (n === badgeShown || !('setAppBadge' in navigator)) return;
+  badgeShown = n;
+  const done = n ? navigator.setAppBadge(n) : navigator.clearAppBadge();
+  done?.catch?.(() => {});
 }
 
 /**
@@ -403,6 +418,11 @@ window.addEventListener('hashchange', (event) => {
   // In-store mode, likewise, so Done steps back to the List.
   if (SHOP_HASH.test(location.hash) && !SHOP_HASH.test(old)) {
     history.replaceState({ fromTab: true }, '');
+  }
+  // Leaving the store by the system back counts as Done (spec 19).
+  if (SHOP_HASH.test(old) && !SHOP_HASH.test(location.hash)) {
+    if (store.getState().prefs.inStore) store.setPref('inStore', false);
+    store.setShopping(false);
   }
   if (consumeInviteKey()) openShared();
   consumeSharedList();

@@ -1,7 +1,7 @@
 import { h } from '../util.js';
 import * as store from '../store.js';
 import { matchDealsToCatalog, strongMatches } from '../deals-data.js';
-import { endsOn, storeShortName } from '../list-logic.js';
+import { endsOn, storeShortName, dealsAtStore } from '../list-logic.js';
 
 /**
  * Catalog item id -> its BOGO deal this week, for strong matches only (spec
@@ -41,4 +41,19 @@ export function dealLine(deal, feed) {
   const where = deal.origin === 'manual' ? deal.store || 'Added by hand' : storeShortName(feed?.store);
   const ends = endsOn(deal.validThrough || (deal.origin === 'manual' ? null : feed?.validThrough));
   return `${deal.title} · ${where}${ends ? `, ends ${ends}` : ''}`;
+}
+
+/**
+ * Spec 19: is this phone shopping the store the ad is for? A Publix BOGO is
+ * only a deal on a Publix trip. True when there's no ad to say.
+ */
+export function dealsHere(ctx) {
+  return dealsAtStore(store.currentStore()?.name, dealStore(ctx.deals));
+}
+
+/** The same for one deal: a deal added by hand carries its own store. */
+export function dealHere(deal, feed) {
+  if (!deal) return false;
+  const at = deal.origin === 'manual' ? deal.store || '' : dealStore(feed);
+  return dealsAtStore(store.currentStore()?.name, at);
 }
