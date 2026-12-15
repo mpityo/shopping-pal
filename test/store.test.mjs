@@ -171,3 +171,43 @@ test('an old backup restores its route as the Walmart store', () => {
   assert.equal(store.currentStore().place, 'Pinellas Park');
   assert.equal(store.departments().find((d) => d.id === 'produce').aisle, 'Left');
 });
+
+test('names on live activity (spec 13): this phone\'s person marks adds and checks', async () => {
+  fresh();
+  const { toRecords, fromRecords } = await import('../assets/js/records.js');
+  const sam = store.addPerson('Sam');
+  // Nobody picked: nothing is marked, and the old shape is unchanged.
+  store.addToList('milk');
+  assert.equal(store.getState().list.milk.by, undefined);
+  store.toggleChecked('milk');
+  assert.equal(store.getState().list.milk.checkedBy, undefined);
+
+  store.setMe(sam);
+  assert.equal(store.me(), sam);
+  assert.equal(store.getState().prefs.meAsked, true);
+  store.addToList('eggs');
+  assert.equal(store.getState().list.eggs.by, sam);
+  store.toggleChecked('eggs');
+  assert.equal(store.getState().list.eggs.checkedBy, sam);
+  store.toggleChecked('eggs');
+  assert.equal(store.getState().list.eggs.checkedBy, undefined, 'unchecking clears who checked it');
+  // Re-adding something already on the list keeps who first added it.
+  store.addToList('eggs', { qty: 2 });
+  assert.equal(store.getState().list.eggs.by, sam);
+  store.toggleChecked('eggs');
+  store.uncheckAll();
+  assert.equal(store.getState().list.eggs.checkedBy, undefined);
+
+  // The marks ride in the existing list records, so older phones keep them.
+  const back = fromRecords(toRecords(store.getState()));
+  assert.equal(back.list.eggs.by, sam);
+  assert.equal(toRecords({ prefs: store.getState().prefs }).size, 0, 'who uses this phone is never shared');
+
+  // Placeholder names are not shown; a removed person stops being this phone's.
+  assert.equal(store.shownName(sam), 'Sam');
+  assert.equal(store.shownName('p1'), store.personName('p1') === 'Person 1' ? null : store.personName('p1'));
+  store.removePerson(sam);
+  assert.equal(store.me(), null);
+  store.setMe(null);
+  assert.equal(store.getState().prefs.meAsked, true, 'Not Now answers the question too');
+});

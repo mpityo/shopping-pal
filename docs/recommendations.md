@@ -30,7 +30,7 @@ Collected from the Dec 14, 2026 audit ([doc](https://claude.ai/artifact/QMX7cveg
 2. **Check #16** (same-day receipts from two phones).
 3. **Move sync to `sync.pinloaded.com`** (a custom domain for the worker on the same Cloudflare account). Consider hosting the app at `list.pinloaded.com`.
 4. ~~Receipts by email~~ Dropped (Matt, Dec 15): no email address with Pinload in it. Receipts come in by upload or the phone's share sheet.
-5. **Names on live presence:** "shopping too" and "added by" say "Someone" until live sync carries a device or person name.
+5. **Names on live presence:** done in spec 13. Each phone picks its person once; "shopping too" and "Added by" use that name.
 
 ## Questions for Matt (ask before building)
 

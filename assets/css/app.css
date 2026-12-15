@@ -2097,6 +2097,31 @@ body.in-sheet main {
   color: var(--rubber-ink-2);
 }
 
+/* Who uses this phone (spec 13) */
+.who-card {
+  margin-bottom: 1rem;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.who-card__title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.who-card__note {
+  margin: 2px 0 10px;
+  color: var(--ink-3);
+  font-size: 0.9rem;
+}
+
+.who-card__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* "N of your regulars are BOGO" */
 .deals-row {
   display: flex;
@@ -2740,6 +2765,7 @@ body.is-edge-swiping:has(#save-banner:not([hidden])) #app {
 @media print {
   .addbox,
   .shop-card,
+  .who-card,
   .deals-row,
   .seg,
   .page-head__btns,
@@ -3320,4 +3346,20 @@ body.is-edge-swiping:has(#save-banner:not([hidden])) #app {
   margin-left: 0.35rem;
   font-weight: 600;
   opacity: 0.65;
+}
+
+/* Settings, Household: who uses this phone (spec 13) */
+.this-phone {
+  margin-top: 1.4rem;
+}
+
+.this-phone__label {
+  margin: 0 16px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.this-phone__chips {
+  margin: 0 16px 8px;
 }

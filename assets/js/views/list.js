@@ -1,6 +1,7 @@
 import { h, toast } from '../util.js';
 import { pageHead } from './frame.js';
 import * as store from '../store.js';
+import * as sync from '../sync.js';
 import { SECTIONS } from '../data/catalog.js';
 import { SORTS, sortKey, groupEntries, shoppingOrder, listSummary, plural, adKey, leftLabel } from '../list-logic.js';
 import { addBox } from './add-box.js';
@@ -31,6 +32,7 @@ export function renderList(ctx) {
     { class: 'list-page' },
     pageHead(ctx, 'List', '', { actions: [moreButton(ctx, entries)] }),
     addBox(ctx, { id: 'quick-add', placement: 'top' }),
+    whoCard(ctx),
     shopCard(ctx, entries, dealIds, dealStore(ctx.deals)),
     dealsRow(ctx, entries, deals),
     entries.length ? sortControl(sort) : null,
@@ -110,6 +112,46 @@ function shopCard(ctx, entries, dealIds, dealsAt) {
   );
 }
 
+// ── Who uses this phone (spec 13) ────────────────────────────────────────
+
+/**
+ * Asked once, and only on a shared list with more than one person: picking
+ * lets the other phones say who added and checked things. Not Now puts it
+ * away for good; Settings, Household can change it later.
+ */
+function whoCard(ctx) {
+  const state = store.getState();
+  const people = store.people();
+  if (state.prefs.meAsked || people.length < 2 || !sync.isLive()) return null;
+  const named = store.householdNamed();
+  return h(
+    'div',
+    { class: 'who-card' },
+    h('p', { class: 'who-card__title' }, named ? 'Who uses this phone?' : 'Name your household'),
+    h(
+      'p',
+      { class: 'who-card__note' },
+      named
+        ? 'Then the other phones can say who added and checked things.'
+        : 'Then each phone can say who added and checked things.',
+    ),
+    h(
+      'div',
+      { class: 'who-card__btns' },
+      named
+        ? people.map((p) =>
+            h('button', { class: 'chip', type: 'button', onClick: () => store.setMe(p.id) }, p.name),
+          )
+        : h(
+            'button',
+            { class: 'btn btn--sm btn--primary', type: 'button', onClick: () => ctx.openSettingsPage('household') },
+            'Name Household',
+          ),
+      h('button', { class: 'btn btn--sm', type: 'button', onClick: () => store.setMe(null) }, 'Not Now'),
+    ),
+  );
+}
+
 // ── One row for the week's deals ─────────────────────────────────────────
 
 function dealsRow(ctx, entries, deals) {
@@ -179,6 +221,7 @@ export function entryRow(ctx, entry, { deal = null, sort = 'dept', swipe = false
   const second = [
     entry.note && !noteIsDeal ? entry.note : null,
     entry.person && sort !== 'person' ? `For ${personLabel(entry.person)}` : null,
+    addedBy(entry),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -265,6 +308,13 @@ function checkOff(entry, box) {
       store.toggleChecked(entry.id);
     }, SINK_MS),
   );
+}
+
+/** "Added by Sam" on a shared list, when someone else's phone added it (spec 13). */
+function addedBy(entry) {
+  if (!entry.by || entry.by === store.me() || !sync.isLive()) return null;
+  const name = store.shownName(entry.by);
+  return name ? `Added by ${name}` : null;
 }
 
 function personLabel(id) {

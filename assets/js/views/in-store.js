@@ -161,7 +161,7 @@ function groupToggle(ctx, g, note, rows) {
   );
 }
 
-/** "Someone is shopping too · Checked Milk · just now", while the other phone is checking things off. */
+/** "Sam is shopping too · Checked Milk · just now", while the other phone is checking things off. */
 function shoppingToo() {
   if (!sync.isLive()) return null;
   const last = lastRemoteCheck();
@@ -173,10 +173,15 @@ function shoppingToo() {
     h(
       'span',
       { class: 'too__text' },
-      h('strong', {}, 'Someone is shopping too'),
+      h('strong', {}, `${shopperName(last.by)} is shopping too`),
       h('span', {}, `Checked ${last.name} · ${ago(last.at)}`),
     ),
   );
+}
+
+/** The other phone's person by name, or "Someone" when unnamed or it's this phone's own person. */
+function shopperName(by) {
+  return (by && by !== store.me() && store.shownName(by)) || 'Someone';
 }
 
 async function finish(ctx, picked, total) {

@@ -192,11 +192,11 @@ test('only fresh checks from another phone count as shopping too', () => {
     a: { checked: true, updatedAt: now - 60_000 },
     b: { checked: true, updatedAt: now - 1000 },
     c: { checked: true, updatedAt: now - 60 * 60_000 },
-    d: { checked: true, updatedAt: now - 5000 },
+    d: { checked: true, updatedAt: now - 5000, checkedBy: 'p2' },
   };
   assert.deepEqual(newRemoteChecks(before, after, now), [
-    { id: 'd', at: now - 5000 },
-    { id: 'a', at: now - 60_000 },
+    { id: 'd', at: now - 5000, by: 'p2' },
+    { id: 'a', at: now - 60_000, by: null },
   ]);
   assert.deepEqual(newRemoteChecks(after, after, now), []);
 });
