@@ -3,6 +3,11 @@ name = "shopping-pal-sync"
 main = "src/index.js"
 compatibility_date = "2025-11-01"
 
+# Two addresses for the same server. The phones use workers.dev until the
+# app switches to sync.pinloaded.com (spec 18), so workers.dev must stay on.
+workers_dev = true
+routes = [{ pattern = "sync.pinloaded.com", custom_domain = true }]
+
 [vars]
 # The site's origin. Local development (localhost) is always allowed.
 ALLOWED_ORIGINS = "https://mpityo.github.io"
