@@ -173,7 +173,7 @@ function connect() {
     return;
   }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    setStatus('offline', 'Offline — changes are saved here and sent when you are back online');
+    setStatus('offline', 'Offline. Changes are saved here and sent when you’re back online.');
     return;
   }
   setStatus('connecting', 'Connecting…');
@@ -433,7 +433,7 @@ async function poll() {
     for (const [key, clock] of sent) if (local.outbox[key] === clock) delete local.outbox[key];
     await handleHttp(body);
   } catch (err) {
-    setStatus('offline', `Can't reach the sync server — changes are saved here (${err.message})`);
+    setStatus('offline', `Can’t reach the sync server. Changes are saved here (${err.message}).`);
   } finally {
     polling = false;
   }

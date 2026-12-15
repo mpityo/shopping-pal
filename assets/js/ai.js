@@ -12,9 +12,9 @@
  *
  * In its own localStorage entry, on this device, deliberately outside the
  * application state object. Everything in that object is a candidate for the
- * shared vault and for `Export a backup`; an API key is neither. Keeping it in
- * a separate slot means there is no code path — present or future — that can
- * sweep it into a file in a public repo. That is the whole reason for the
+ * shared list and for `Export a backup`; an API key is neither. Keeping it in
+ * a separate slot means there is no code path, present or future, that can
+ * sweep it into something another phone or a backup file can read. That is the whole reason for the
  * split, so do not move it into `state`.
  *
  * The trade this makes: each phone needs its own key, and a phone without one

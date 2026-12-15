@@ -17,7 +17,7 @@ The household grocery list, shared live between two phones: Matt's iPhone and an
 
 - Storage keys `shopping-pal.*`, the `shopping-pal-shared` cache, route ids (`list`, `browse`, `deals`, `trends`, `settings`), invite links (`#/list?k=`), and old backups.
 - Live sync: `worker/` (a Cloudflare Worker plus a Durable Object), `assets/js/live.js`, `records.js`, `crypto.js` and `config.js` (`LIVE_SYNC_URL`). It deploys from `.github/workflows/deploy-sync.yml` using the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets on Matt's Pinload Cloudflare account. Spec 04 has the design.
-- `data/vault.json` and `data/bogos.json` are updated by bots ("chore:" commits). Don't edit them by hand.
+- `data/bogos.json` is updated by a bot ("chore:" commits from `refresh-bogos.yml`). Don't edit it by hand.
 
 ## Status (Dec 15, 2026)
 
@@ -27,15 +27,18 @@ The household grocery list, shared live between two phones: Matt's iPhone and an
 - Done: spec 07, Cartload part 3 (Items, Deals, Trends and Settings in the new look), PR 15. Items and Deals rows use the round + from `views/round-add.js`; Trends' deeper views open as page sheets; Settings rows each open `#/settings?p=<id>`, a history step of its own. Receipts now store what they saved (`trip.savingsCents`, `savingsByStore`) for Trends' Saved tile, so older trips show none.
 - Done: spec 08, deal matching, PR 16: `assets/js/deal-match.js` (DOM-free, tested) reads a head and modifiers for each item and deal; kind and form must agree, brand and flavor only make a match close. Strong matches drive Add All, the List's BOGO tag and counts; close ones show in their own group. Not This is stored on the item override as `dealsDeclined` (deal titles, normalized), so it syncs with no new record kind. The store in "BOGO at Publix" comes from the feed via `dealStore()` in `views/deal-info.js`.
 - Done: spec 09, PR 17: check-off, Buy Again and small fixes: a checked row strikes, fades and sinks after 320 ms (`checkOff` in `views/list.js`); counts say what's left (`leftLabel`, `storeCount`, `listSummary().left`); Buy Again chips live in the add box and show only on `:focus-within` with nothing typed; type-ahead uses `rankSearch` (exact, then bought, then text); every add goes through `addedToast` with Undo for `UNDO_MS` (4 s).
-- Spec 10, stores: `assets/js/stores.js` (DOM-free, tested) and `views/store-picker.js`. Stores and their routes live in `deptOverrides` so they sync as 'd' records with no new kind: plain keys are the household's department edits and the Walmart Neighborhood Market, Pinellas Park route (old backups and older phones unchanged); `@store:<id>` is a store; `<storeId>/<deptId>` is that store's aisle and order. Names are shared by every store. The store in use is per phone (`prefs.storeId`). Like Pinload, a store saved with Use Current Location is picked on Start Shopping when you're within 400 m. The route has never been checked against the real store.
+- Done: spec 10, stores, PR 18: `assets/js/stores.js` (DOM-free, tested) and `views/store-picker.js`. Stores and their routes live in `deptOverrides` so they sync as 'd' records with no new kind: plain keys are the household's department edits and the Walmart Neighborhood Market, Pinellas Park route (old backups and older phones unchanged); `@store:<id>` is a store; `<storeId>/<deptId>` is that store's aisle and order. Names are shared by every store. The store in use is per phone (`prefs.storeId`). Like Pinload, a store saved with Use Current Location is picked on Start Shopping when you're within 400 m. The route has never been checked against the real store.
+- Done: spec 11, removed the GitHub vault (this PR): `sync.js` is live only (which list this phone is in, invite links, starting live sync); the token screens, `data/vault.json` and the file's `seal`/`open` in `crypto.js` are gone. `shopping-pal.sync` is cleaned on load to `{ enabled, remember, key, mode }`, so an old GitHub token is deleted from the phone, and an old GitHub phone joins live sync with its key. Closes audit issue 9.
 - Design board (pass 1 and the approved pass 2): https://claude.ai/artifact/HWGnCsAKdfC8Md516Xk8Bw
 
 ## Next
 
-1. **Later, small:** names on "shopping too" and "Alex added" second lines need live sync to carry a device or person name.
-2. **Once both phones show Live:** remove the old GitHub vault sync (`sync.js` GitHub path, the token screens in `views/sharing.js`, and `data/vault.json` writes). That needs its own spec.
-3. **Later ideas (not started):** auto-import receipts forwarded to an address on pinloaded.com (Cloudflare Email Routing), and whether nutrition belongs in Cartload or in a separate sibling app.
+Matt's directions (Dec 15, 2026):
 
+- **Receipts come in by upload or the phone's share sheet, with no email address.** He doesn't want an address with Pinload in it, so drop the receipts-by-email idea. The share target (`/share-receipt` in `sw.js`) and Import a Receipt are the way in.
+- **The apps stay separate but talk to each other.** Pinload (mpityo/gym-pal) feeds calories to a separate nutrition app, which recommends foods and meals and can put the food they need onto the Cartload list. Cartload needs a way for a sibling app to add items; that needs its own spec.
+
+Queued in the task, each its own spec: Due Soon, On Deal and Bought Before chips and sorting on Items; names on "shopping too" and "added by" (live sync has to carry a device or person name); receipts by upload and the share sheet only.
 
 ## Recommendations
 

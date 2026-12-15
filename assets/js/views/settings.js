@@ -79,8 +79,8 @@ export function renderSettings(ctx) {
 function sharedValue() {
   const s = sync.getStatus();
   if (s.state === 'off') return 'Off';
-  if (s.live) return { ok: 'Live', syncing: 'Connecting', offline: 'Offline', error: 'Needs a look' }[s.state] ?? 'On';
-  return { ok: 'On', syncing: 'Syncing', locked: 'Locked', readonly: 'Read only', error: 'Needs a look' }[s.state] ?? 'On';
+  if (s.state === 'locked') return 'Needs the link';
+  return { ok: 'Live', syncing: 'Connecting', offline: 'Offline', error: 'Needs a look' }[s.state] ?? 'On';
 }
 
 // ── Household ────────────────────────────────────────────────────────────
@@ -215,8 +215,8 @@ function receiptWords(ctx) {
 /**
  * The device key for Claude.
  *
- * Set up per phone on purpose. Unlike the GitHub token, this one is billable,
- * so it is deliberately kept out of the shared vault and out of backups: it
+ * Set up per phone on purpose. It is billable, so it is deliberately kept out
+ * of the shared list and out of backups: it
  * lives in its own storage slot that no sync or export path touches. The cost
  * is that each phone needs its own key. That is the right way round — a lost
  * invite link should not be able to spend money.

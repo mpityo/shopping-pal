@@ -45,13 +45,12 @@ Three ways in:
   appears in the system share sheet. Share a receipt PDF straight from Gmail or
   the store's app and the importer opens with it already loaded.
 - **Trends → Import a receipt**, then choose a PDF or photo. Emailed receipts
-  are usually text PDFs, and their text is read directly — as accurate as
+  are usually text PDFs, and their text is read directly, as accurate as
   pasting.
 - **Paste the text.** Always works, needs nothing downloaded.
 
-Everything is read on your device. PDFs and photos are never uploaded, and
-nothing is written to the repo except the extracted lines, inside the encrypted
-vault.
+Everything is read on your device. PDFs and photos are never uploaded; only the
+trip the review creates goes to the other phones, encrypted, over live sync.
 
 Every line is reviewed before anything is recorded. That is deliberate: trips
 are the only source for every trend, so one mis-parsed line quietly corrupts
@@ -158,9 +157,9 @@ Claude does the language.
 
 **One per device, pasted into Setup → Claude.** It is kept in its own storage
 slot, deliberately outside the application state object — which means there is
-no code path, now or later, that can sweep it into the shared vault or into an
-exported backup. Both of those end up somewhere world-readable, and unlike the
-GitHub token this key is billable.
+no code path, now or later, that can sweep it into the shared list or into an
+exported backup. Both of those reach other phones or files, and this key is
+billable.
 
 That is why it is not shared the way the list is: a stray invite link should
 cost you a grocery list, not a bill. The price of that choice is that each
@@ -178,7 +177,7 @@ feature is never invisible.
 | Unmatched receipt line text | The receipt PDF or photo |
 | Your catalog item names | Prices, totals, tax, what you paid |
 | A new item's name | Anything about who is in the household |
-| Trend figures the app computed | The vault, the key, or the GitHub token |
+| Trend figures the app computed | The shared list or its key |
 
 Requests go straight from your browser to Anthropic. Nothing passes through
 this repo, and nothing is written back to it.
@@ -195,13 +194,18 @@ Both are set in one place, `MODELS` at the top of `assets/js/ai.js`.
 
 ## The shared list
 
-> **Live sync.** With the sync server deployed (see `worker/` and
-> [spec 04](docs/specs/04-live-sync.md)), the shared list is live: a change
-> shows on every phone in under a second, offline edits are sent when signal
-> comes back, and no GitHub token is needed. The invite link works exactly as
-> below. Phones move over by themselves the first time they open the new
-> version. Until it is deployed, the list syncs through the repo as described
-> here.
+Without it, each phone keeps its own copy in browser storage. Turn it on from
+**Settings → Shared List → Create the Shared List**, and the app hands you an
+**invite link**. Send that link to everyone in the house. Opening it puts the
+list on their phone; Add to Home Screen from there and it keeps working.
+
+The list is live: a change shows on every phone in under a second, offline
+edits are sent when signal comes back, and the newest edit of each item wins
+on every phone. The design is in [spec 04](docs/specs/04-live-sync.md).
+
+(It used to sync through an encrypted file in this repo, written with a GitHub
+token. [Spec 11](docs/specs/11-remove-github-vault.md) removed that. A phone
+still set up that way joins live sync with the same key and forgets its token.)
 
 ### Deploying the sync server
 
@@ -215,73 +219,30 @@ Both are set in one place, `MODELS` at the top of `assets/js/ai.js`.
 
 Local development: `cd worker && npm install && npm run dev`.
 
-### Syncing through the repo
-
-Without it, each phone keeps its own copy in browser storage. Turn it on and
-every phone reads and writes one file, `data/vault.json`, in this repo.
-
-Set it up once from **Setup → Shared list → Create the shared list**: paste a
-GitHub token, and the app hands you an **invite link**. Send that link to
-everyone in the house. Opening it puts the list on their phone; Add to Home
-Screen from there and it keeps working. Edits are merged, not overwritten —
-two people in different aisles can both add to the list, a check on one phone
-shows up on the other, and a deletion is not resurrected by the other device's
-copy.
-
 ### How it is protected
 
 The app generates a random 256-bit key. There is no passphrase to invent,
-remember, or type. The list is encrypted in the browser with AES-256-GCM under
-that key, and the file in the repo contains an IV and ciphertext — nothing
-else.
+remember, or type. Each change is encrypted on the phone with AES-256-GCM under
+keys derived from it, so the sync server holds only ciphertext and record ids
+it can't read.
 
 The key travels in the **fragment** of the invite link (`#/list?k=…`). Browsers
-never put the fragment in an HTTP request, so it does not reach GitHub's
-servers, the Pages CDN, or anything in between.
-
-**Why generated and not chosen.** The repo is public, so the ciphertext can be
-downloaded by anyone and attacked offline forever, with no rate limit to slow
-it down. That makes the secret's entropy the entire defence:
-
-| Secret | Time to break offline (1 GPU) |
-| --- | --- |
-| A phrase someone invented | hours |
-| Four genuinely random words | thousands of years |
-| Generated 256-bit key | not possible, at any budget |
-
-A password field cannot tell the difference between the first two rows, which
-is why there isn't one.
+never put the fragment in an HTTP request, so it does not reach the sync
+server, the Pages CDN, or anything in between.
 
 **The trade this makes:** possession of the link is access to the list. Send it
-through something private — a message to the household, AirDrop, a password
-manager — not a public channel. The key stays in the address bar so that Add to
+through something private (a message to the household, AirDrop, a password
+manager), not a public channel. The key stays in the address bar so that Add to
 Home Screen works (an installed iOS web app has its own storage and has to
 receive the key through the URL it was installed from), so treat a screen-share
-of Setup the way you'd treat one of your password manager.
+of Settings the way you'd treat one of your password manager.
 
-If a link ever goes astray: **Setup → Shared list → Rotate key** re-encrypts
-under a fresh key and kills every existing link, including your own. Nothing on
-the list is lost.
-
-### Why a token is also needed
-
-Reading takes only the link. Writing means committing to the repo, which GitHub
-requires authentication for, and a static page has nowhere safe to keep a
-shared secret. Two options at setup:
-
-- **Token inside the encrypted file** (default) — the invite link alone lets
-  anyone in the household edit. This is only sound because the key is
-  generated: with a typed passphrase, cracking it would also hand over a token
-  that can write to this repo.
-- **Token per device** — the link grants read access, and each person adds
-  their own token in Setup to save. Worth it if you'd rather one lost phone not
-  carry write access for everybody.
-
-Either way, use a **fine-grained** token scoped to this repository only, with
-**Contents: Read and write** and nothing else, and set an expiry.
+If a link ever goes astray: **Settings → Shared List → Rotate Key** moves the
+list to a fresh key and kills every existing link, including your own. Nothing
+on the list is lost.
 
 If you'd rather not use any of this: skip it. The app is fully functional as a
-local-only list, and **Setup → Export a backup** moves data between phones by
+local-only list, and **Settings → Export a Backup** moves data between phones by
 hand.
 
 ## Where the data comes from
@@ -377,7 +338,10 @@ assets/js/receipts.js          receipt parsing, matching, reconciliation
 assets/js/ocr.js               optional photo OCR, loaded only when used
 assets/js/pdf.js               PDF text extraction, loaded only when used
 assets/js/crypto.js            key generation + encryption for the shared list
-assets/js/sync.js              reading/writing the shared file on GitHub
+assets/js/sync.js              which shared list this phone is in
+assets/js/live.js              live sync with the sync server
+assets/js/records.js           the shared state as per-item records
+worker/                        the sync server (Cloudflare Worker)
 assets/js/ai.js                optional Claude calls, key kept per device
 assets/js/data/catalog.js      the seed list from Notes
 assets/js/data/departments.js  the store route
@@ -386,7 +350,6 @@ assets/js/views/ai-hints.js    view glue for Claude's suggestions
 assets/js/views/item-picker.js search-as-you-type catalog picker
 scripts/fetch-publix-bogos.mjs the Action's fetcher
 data/bogos.json                written by the Action, read by the page
-data/vault.json                the encrypted shared list (created from the app)
 sw.js                          offline caching
 ```
 

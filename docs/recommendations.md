@@ -14,7 +14,7 @@ Collected from the Dec 14, 2026 audit ([doc](https://claude.ai/artifact/QMX7cveg
 | 6 | Saves failed with "the list kept changing" (GitHub cache) | Fixed by spec 04 |
 | 7 | Failed saves weren't retried | Fixed (spec 02, spec 04 outbox) |
 | 8 | Deletes only lasted 30 days | Fixed (spec 04: deletes never expire) |
-| 9 | A repo-write token lives in the encrypted file in a public repo, and commits show when the house shops | **Open:** goes away when the vault is removed |
+| 9 | A repo-write token lives in the encrypted file in a public repo, and commits show when the house shops | Fixed by spec 11 (vault removed); revoke the old token on GitHub |
 | 10 | Dates in UTC (Finish trip after 7 pm filed as tomorrow) | Fixed (spec 02 A) |
 | 11 | Failed save to the phone was silent | Fixed (spec 02 B) |
 | 12 | Import a backup was unsafe | Fixed (spec 02 C) |
@@ -26,16 +26,16 @@ Collected from the Dec 14, 2026 audit ([doc](https://claude.ai/artifact/QMX7cveg
 
 ## Next steps
 
-1. **Remove the GitHub vault and token screens** once both phones show Live: the `sync.js` GitHub path, the token screens in `views/sharing.js`, and `data/vault.json` writes. This closes #9. Fix the em dashes left in the `live.js` and `sync.js` status text at the same time.
+1. ~~Remove the GitHub vault and token screens~~ Done in spec 11, with the em dashes in the sync status text.
 2. **Check #16** (same-day receipts from two phones).
 3. **Move sync to `sync.pinloaded.com`** (a custom domain for the worker on the same Cloudflare account). Consider hosting the app at `list.pinloaded.com`.
-4. **Receipts by email:** Publix and Walmart have no public purchase API. Forward their e-receipts to an address like `receipts@pinloaded.com`, using Cloudflare Email Routing and a Worker that feeds the existing review screen. Keep share-a-photo for paper receipts.
+4. ~~Receipts by email~~ Dropped (Matt, Dec 15): no email address with Pinload in it. Receipts come in by upload or the phone's share sheet.
 5. **Names on live presence:** "shopping too" and "added by" say "Someone" until live sync carries a device or person name.
 
 ## Questions for Matt (ask before building)
 
-- **Pinload link:** the two apps share only the look and the domain today. The same sync server could also give Pinload cross-device sync. "Add to list" from Siri or a widget would fit if Cartload ever gets Pinload's iPhone wrapper.
-- **Nutrition:** add it inside Cartload, or build a separate sibling app (working name "Nutrition Pal")? Receipts already record what the house buys, which argues for a shared data layer more than diet features inside the list.
+- **Pinload link:** answered (Dec 15): the apps stay separate but connected. Pinload feeds calories to a nutrition app, which recommends meals and can add the food to the Cartload list. Earlier notes: the two apps share only the look and the domain today. The same sync server could also give Pinload cross-device sync. "Add to list" from Siri or a widget would fit if Cartload ever gets Pinload's iPhone wrapper.
+- **Nutrition:** answered (Dec 15): a separate sibling app. Earlier question: add it inside Cartload, or build a separate sibling app (working name "Nutrition Pal")? Receipts already record what the house buys, which argues for a shared data layer more than diet features inside the list.
 - **App Store:** not planned. If that changes, reserve "Cartload" in App Store Connect and run a USPTO search, because a Shopify plugin uses the name.
 
 ## Design rules Matt set
