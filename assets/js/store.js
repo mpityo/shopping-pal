@@ -890,7 +890,7 @@ export function resetEverything() {
   return { undoKept };
 }
 
-// ── Shared-vault sync ────────────────────────────────────────────────────
+// ── Shared state ─────────────────────────────────────────────────────────
 
 /** The fields that belong to the household rather than to this device. */
 const SHARED_FIELDS = [
@@ -916,7 +916,7 @@ export function sharedSnapshot() {
 }
 
 /**
- * Merge a snapshot pulled from the shared vault into local state.
+ * Merge a shared snapshot (from a backup) into local state.
  *
  * Two people can be adding to the list in different aisles, so this is not a
  * blind overwrite in either direction:

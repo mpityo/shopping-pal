@@ -213,7 +213,6 @@ function renderSyncStatus() {
   clear(syncHost);
   const labels = {
     locked: 'This phone needs the invite link to open the shared list.',
-    readonly: 'The shared list is read-only on this phone.',
     offline: 'Offline. Changes are saved here and sent when you’re back online.',
     error: 'The shared list couldn’t sync.',
   };
@@ -433,9 +432,7 @@ store.subscribe((state, meta = {}) => {
   }
   remotePending = false;
   render();
-  // Local edits are batched and pushed to the shared file; a merge coming the
-  // other way is suppressed inside sync so this cannot loop.
-  sync.schedulePush();
+  // Live sync watches the store itself and sends each change as it happens.
 });
 
 sync.subscribe(() => renderSyncStatus());
@@ -461,15 +458,9 @@ if (standalone() && !document.documentElement.classList.contains('android') && g
   swipe = installEdgeSwipe({ root: app });
 }
 
-/** Live sync when it is deployed, the GitHub file otherwise. */
-async function openShared() {
-  if (sync.liveAvailable() && (await sync.startLive())) return true;
-  return sync.resume();
-}
-
 // Open the shared list: either from a key just handed over by an invite link,
 // or one this device already had.
-openShared().then((opened) => {
+sync.startLive().then((opened) => {
   if (opened) return;
   if (sync.needsUnlock()) {
     toast('The shared list needs its invite link on this device', {

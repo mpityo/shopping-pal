@@ -3,11 +3,6 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
-    paths-ignore:
-      # The shared list is read through the GitHub API, never from the built
-      # site, so a list edit does not need a redeploy. Without this, checking
-      # items off in a store would burn through the Pages build allowance.
-      - 'data/vault.json'
   workflow_dispatch:
 
 permissions:

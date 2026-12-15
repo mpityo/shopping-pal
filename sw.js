@@ -107,8 +107,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = requestUrl;
-  // The shared vault is fetched from the GitHub API and must never be cached:
-  // a stale copy would silently resurrect old list state.
+  // Other origins (the sync server, the Claude API) are never cached: a stale
+  // copy of shared state would silently bring back old list state.
   if (url.origin !== self.location.origin) return;
 
   if (url.pathname.endsWith('/data/bogos.json')) {
