@@ -104,6 +104,13 @@ export function pluralize(n, one, many = `${one}s`) {
 }
 
 let toastTimer;
+/** How long a toast with an action (Undo) stays (spec 09). */
+export const UNDO_MS = 4000;
+
+/** The one way every add says so (spec 09): "Added Milk", Undo, four seconds. */
+export function addedToast(name, undo) {
+  toast(`Added ${name}`, { action: 'Undo', onAction: undo });
+}
 export function toast(message, { action, onAction } = {}) {
   const host = document.getElementById('toast-host');
   if (!host) return;
@@ -128,7 +135,7 @@ export function toast(message, { action, onAction } = {}) {
   );
   host.append(node);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => clear(host), action ? 8000 : 3500);
+  toastTimer = setTimeout(() => clear(host), action ? UNDO_MS : 3500);
 }
 
 /** Focus-trapped modal dialog. Returns the <dialog> element. */

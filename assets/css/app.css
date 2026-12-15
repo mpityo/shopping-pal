@@ -1995,8 +1995,13 @@ body.in-sheet main {
   outline: 0;
 }
 
-.addbox__input::-webkit-search-cancel-button {
+.addbox__input::-webkit-search-cancel-button,
+.addbox__input::-webkit-search-decoration,
+.addbox__input::-webkit-search-results-button,
+.addbox__input::-webkit-search-results-decoration {
   display: none;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 .addbox__clear {
@@ -3090,4 +3095,100 @@ body.is-edge-swiping:has(#save-banner:not([hidden])) #app {
 .deal-not {
   font-size: 14px;
   padding-right: 4px;
+}
+
+/* ── Spec 09: check-off, store rows, Buy Again ───────────────────────── */
+
+/* A checked row strikes and fades, then moves to the bottom of its group. */
+.lrow.is-sinking .lrow__slide {
+  animation: lrow-sink 0.32s ease forwards;
+}
+
+@keyframes lrow-sink {
+  0% { opacity: 1; transform: none; }
+  60% { opacity: 1; }
+  100% { opacity: 0.4; transform: translateY(6px); }
+}
+
+.lgroup__count.is-done {
+  color: var(--brand);
+}
+
+/* In-store rows: bigger targets for a cart and one hand. */
+.store-page .lrow__slide,
+.store-page .lrow__main {
+  min-height: 60px;
+}
+
+.store-page .lrow__name {
+  font-size: 19px;
+}
+
+.store-page .check {
+  width: 30px;
+  height: 30px;
+}
+
+.store-page .lrow + .lrow .lrow__slide::before {
+  left: 58px;
+}
+
+/* Buy Again: chips under the add box, only while it is focused and empty. */
+.again {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 4px 2px;
+  visibility: hidden;
+  max-height: 0;
+  overflow: hidden;
+  padding-top: 0;
+  /* Stays a moment after the box loses focus, so a tap on a chip lands. */
+  transition: visibility 0s 0.25s, max-height 0s 0.25s, padding 0s 0.25s;
+}
+
+.addbox:focus-within .again {
+  visibility: visible;
+  max-height: 200px;
+  padding-top: 10px;
+  transition: none;
+}
+
+.addbox--bottom .again {
+  padding: 0 4px;
+}
+
+.addbox--bottom:focus-within .again {
+  padding: 0 4px 10px;
+}
+
+.again__label {
+  font-size: 13px;
+  color: var(--ink-3);
+  margin-right: 2px;
+}
+
+.again__chip {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 0.5px var(--line);
+}
+
+.again__chip:active {
+  background: var(--fill);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lrow.is-sinking .lrow__slide {
+    animation: none;
+  }
 }

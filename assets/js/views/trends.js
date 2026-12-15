@@ -1,4 +1,4 @@
-import { h, pluralize, modal, toast, localDate } from '../util.js';
+import { h, addedToast, pluralize, modal, toast, localDate } from '../util.js';
 import { pageHead } from './frame.js';
 import * as store from '../store.js';
 import { departmentName } from '../data/departments.js';
@@ -161,7 +161,7 @@ function dueAgain(ctx, trips) {
             name: s.name,
             onAdd: () => {
               store.addToList(s.id);
-              toast(`Added ${s.name}`, { action: 'Undo', onAction: () => store.removeFromList(s.id) });
+              addedToast(s.name, () => store.removeFromList(s.id));
             },
           }),
           h(

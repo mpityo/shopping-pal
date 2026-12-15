@@ -1,4 +1,4 @@
-import { h, matchScore, modal, toast, pluralize } from '../util.js';
+import { h, addedToast, matchScore, modal, pluralize } from '../util.js';
 import { pageHead } from './frame.js';
 import * as store from '../store.js';
 import { departmentHint } from './ai-hints.js';
@@ -148,7 +148,7 @@ function itemRow(ctx, item, isOnList, deal) {
       name: item.name,
       onAdd: () => {
         store.addToList(item.id);
-        toast(`Added ${item.name}`, { action: 'Undo', onAction: () => store.removeFromList(item.id) });
+        addedToast(item.name, () => store.removeFromList(item.id));
       },
     }),
     h(
@@ -217,7 +217,7 @@ function openEditor(ctx, _item, prefillName = '') {
           store.addToList(id);
           dialog.close();
           query = '';
-          toast(`Added ${name} to Items and the list`);
+          addedToast(name, () => store.removeFromList(id));
           ctx.rerender();
         },
       },

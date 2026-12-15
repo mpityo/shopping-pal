@@ -228,13 +228,13 @@ function showLink(ctx, { title = 'Invite link', intro = null } = {}) {
       h(
         'p',
         {},
-        'Send this to everyone in the house. Opening it puts the list on their phone. They can then use Add to Home Screen and it keeps working.',
+        'Send this to the house. Opening it joins the list.',
       ),
       h(
         'div',
         { class: 'notice notice--warn' },
         h('strong', {}, 'This link is the key'),
-        'Anyone who gets hold of it can read and edit the list. Send it privately, like a message to the household, AirDrop or a password manager, not a public channel. Rotate the key if it leaks.',
+        'Anyone with it can edit the list, so send it privately.',
       ),
       h('div', { class: 'field' }, field),
       h(
@@ -619,13 +619,13 @@ function notConnectedLive(ctx) {
     h(
       'p',
       {},
-      'Keep one list across every phone in the house, live: a check-off on one phone shows on the others within a second. Everyone gets in with one invite link.',
+      'One live list on every phone in the house, joined by one link.',
     ),
     h(
       'div',
       { class: 'notice' },
       h('strong', {}, 'How it is protected'),
-      'The app generates a random 256-bit key, which rides in the link’s fragment and is never sent to a server. The list is encrypted on the phone before it leaves; the sync server only ever holds ciphertext it cannot read, under ids that do not say what they are.',
+      'Encrypted on the phone. The server can’t read it.',
     ),
     h(
       'div',
@@ -728,7 +728,7 @@ function joinLiveDialog(ctx) {
       h(
         'p',
         { class: 'hint' },
-        'Normally you just open the invite link and this happens automatically. Paste it here if the link will not open directly. Anything already on this phone that the shared list does not have is added to it.',
+        'Paste the invite link if it won’t open by itself.',
       ),
       h('div', { class: 'field' }, h('label', { for: 'join-link' }, 'Invite link or key'), linkInput),
       error,

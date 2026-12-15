@@ -1,5 +1,7 @@
-import { h, toast, matchScore, modal } from '../util.js';
+import { h, addedToast, toast, matchScore, modal } from '../util.js';
 import * as store from '../store.js';
+import { rankSearch, buyAgainPicks } from '../list-logic.js';
+import { itemStats, dueItems } from '../insights.js';
 import { departmentHint } from './ai-hints.js';
 
 /**
@@ -27,7 +29,7 @@ export function addBox(ctx, { id = 'quick-add', placement = 'top' } = {}) {
     queries.set(id, '');
     if (!onList.has(itemId)) {
       store.addToList(itemId);
-      toast(`Added ${item.name}`, { action: 'Undo', onAction: () => store.removeFromList(itemId) });
+      addedToast(item.name, () => store.removeFromList(itemId));
     } else {
       toast(`${item.name} is already on the list`);
     }
@@ -114,10 +116,12 @@ export function addBox(ctx, { id = 'quick-add', placement = 'top' } = {}) {
       )
     : null;
 
+  const again = query.trim() ? null : buyAgain(ctx, id, onList, add);
+
   return h(
     'div',
     { class: `addbox addbox--${placement}` },
-    placement === 'bottom' ? list : null,
+    placement === 'bottom' ? (list ?? again) : null,
     h(
       'div',
       { class: 'addbox__field' },
@@ -127,7 +131,7 @@ export function addBox(ctx, { id = 'quick-add', placement = 'top' } = {}) {
         : null,
       plus,
     ),
-    placement === 'bottom' ? null : list,
+    placement === 'bottom' ? null : (list ?? again),
   );
 }
 
@@ -136,16 +140,52 @@ function deptName(id) {
 }
 
 export function searchCatalog(query, limit) {
-  return store
-    .items()
-    .map((item) => ({
-      item,
-      score: matchScore(item.name, query) * 2 + matchScore(`${item.sub} ${item.section}`, query),
-    }))
-    .filter((r) => r.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map((r) => r.item);
+  return rankSearch(
+    store.items(),
+    (item) => matchScore(item.name, query) * 2 + matchScore(`${item.sub} ${item.section}`, query),
+    tripStats(),
+    limit,
+  );
+}
+
+/** Purchase history, worked out once per change to the trips. */
+let statsMemo = { trips: null, stats: new Map() };
+function tripStats() {
+  const trips = store.getState().trips;
+  if (statsMemo.trips !== trips || statsMemo.n !== trips.length) {
+    statsMemo = { trips, n: trips.length, stats: itemStats(trips) };
+  }
+  return statsMemo.stats;
+}
+
+/**
+ * Buy Again (spec 09): chips for things due again, shown only while the box
+ * is focused and empty (CSS :focus-within), so the List looks the same until
+ * you go to add something.
+ */
+function buyAgain(ctx, id, onList, add) {
+  const due = dueItems(store.getState().trips, onList, 20);
+  const picks = buyAgainPicks(due, store.items(), 6);
+  if (!picks.length) return null;
+  return h(
+    'div',
+    { class: 'again', role: 'group', 'aria-label': 'Buy Again' },
+    h('span', { class: 'again__label' }, 'Buy Again'),
+    picks.map((item) =>
+      h(
+        'button',
+        {
+          class: 'again__chip',
+          type: 'button',
+          // Keep the box focused, so the chips don't vanish under the tap.
+          onPointerdown: (e) => e.preventDefault(),
+          onMousedown: (e) => e.preventDefault(),
+          onClick: () => add(item.id),
+        },
+        item.name,
+      ),
+    ),
+  );
 }
 
 /** A new catalog item: where it is in the store, a note and who it's for, then onto the list. */
@@ -190,7 +230,7 @@ export function createNew(name, ctx, boxId = null) {
           store.addToList(id);
           if (boxId) queries.set(boxId, '');
           dialog.close();
-          toast(`Added ${name}`);
+          addedToast(name, () => store.removeFromList(id));
           ctx.rerender({ focus: boxId });
         },
       },

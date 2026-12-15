@@ -2,7 +2,7 @@ import { h, toast } from '../util.js';
 import { pageHead } from './frame.js';
 import * as store from '../store.js';
 import { SECTIONS } from '../data/catalog.js';
-import { SORTS, sortKey, groupEntries, listSummary, plural, adKey } from '../list-logic.js';
+import { SORTS, sortKey, groupEntries, shoppingOrder, listSummary, plural, adKey, leftLabel } from '../list-logic.js';
 import { addBox } from './add-box.js';
 import { openItemSheet, removeWithUndo } from './item-sheet.js';
 import { actionSheet, confirmSheet } from './sheet.js';
@@ -49,11 +49,20 @@ export function renderList(ctx) {
       h(
         'section',
         { class: 'lgroup' },
-        h('h3', { class: 'lgroup__head' }, h('span', {}, g.label), h('span', { class: 'lgroup__count num' }, String(g.total))),
+        h(
+          'h3',
+          { class: 'lgroup__head' },
+          h('span', {}, g.label),
+          h(
+            'span',
+            { class: `lgroup__count num${g.left ? '' : ' is-done'}`, 'aria-label': g.left ? `${g.left} left` : 'All picked up' },
+            leftLabel(g),
+          ),
+        ),
         h(
           'ul',
           { class: 'ios-group lgroup__rows' },
-          g.items.map((entry) => entryRow(ctx, entry, { deal: deals.get(entry.id), sort, swipe: true })),
+          shoppingOrder(g.items).map((entry) => entryRow(ctx, entry, { deal: deals.get(entry.id), sort, swipe: true })),
         ),
       ),
     ),
@@ -77,18 +86,20 @@ function shopCard(ctx, entries, dealIds, dealsAt) {
   const sub = [STORE_NAME, s.onDeal ? `${s.onDeal} on BOGO${dealsAt ? ` at ${dealsAt}` : ''}` : null, s.picked ? `${s.picked} picked up` : null]
     .filter(Boolean)
     .join(' · ');
+  // Counts are what's left to get (spec 09); picked-up things are in the line below.
+  const title = !s.left
+    ? [h('span', { class: 'shop-card__all' }, 'All picked up')]
+    : [
+        h('span', { class: 'num shop-card__num' }, String(s.left)),
+        ` ${s.picked ? 'left' : s.left === 1 ? 'item' : 'items'} · ${plural(s.aislesLeft, 'aisle')}`,
+      ];
   return h(
     'div',
     { class: 'shop-card' },
     h(
       'div',
       { class: 'shop-card__text' },
-      h(
-        'div',
-        { class: 'shop-card__title' },
-        h('span', { class: 'num shop-card__num' }, String(s.count)),
-        ` ${s.count === 1 ? 'item' : 'items'} · ${plural(s.aisles, 'aisle')}`,
-      ),
+      h('div', { class: 'shop-card__title' }, title),
       h('div', { class: 'shop-card__sub' }, sub),
     ),
     h(
@@ -182,7 +193,7 @@ export function entryRow(ctx, entry, { deal = null, sort = 'dept', swipe = false
       id: `check-${entry.id}`,
       checked: entry.checked,
       'aria-label': `Picked up ${entry.name}`,
-      onChange: () => store.toggleChecked(entry.id),
+      onChange: (e) => checkOff(entry, e.target),
     }),
     h(
       'button',
@@ -223,6 +234,37 @@ export function entryRow(ctx, entry, { deal = null, sort = 'dept', swipe = false
   );
   if (swipe) attachRowSwipe(row, slide, () => removeWithUndo(entry.id));
   return row;
+}
+
+/**
+ * Check-off (spec 09): the tick and strike show at once, the row fades a
+ * little, then it moves to the bottom of its group. A second tap before it
+ * moves takes the check back. Unchecking is immediate.
+ */
+const sinking = new Map();
+const SINK_MS = 320;
+
+function checkOff(entry, box) {
+  const row = box.closest('.lrow');
+  if (sinking.has(entry.id)) {
+    clearTimeout(sinking.get(entry.id));
+    sinking.delete(entry.id);
+    row?.classList.remove('is-checked', 'is-sinking');
+    return;
+  }
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (entry.checked || reduced || !row) {
+    store.toggleChecked(entry.id);
+    return;
+  }
+  row.classList.add('is-checked', 'is-sinking');
+  sinking.set(
+    entry.id,
+    setTimeout(() => {
+      sinking.delete(entry.id);
+      store.toggleChecked(entry.id);
+    }, SINK_MS),
+  );
 }
 
 function personLabel(id) {
