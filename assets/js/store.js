@@ -73,6 +73,9 @@ const defaultState = () => ({
     inStore: false,
     /** The ad whose "regulars are BOGO" row was dismissed on the List. */
     dealsSnoozed: null,
+    /** Items' chip and sort (spec 12), per phone like the List's sort. */
+    itemsFilter: 'all',
+    itemsSort: 'aisle',
     /**
      * Claude assistance, per device. Flat keys rather than a nested object so
      * they merge with the defaults on load. These only matter when a key has

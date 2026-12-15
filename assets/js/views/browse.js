@@ -5,25 +5,56 @@ import { departmentHint } from './ai-hints.js';
 import { openItemSheet } from './item-sheet.js';
 import { roundAdd } from './round-add.js';
 import { dealsByItem, dealTag } from './deal-info.js';
+import { itemStats } from '../insights.js';
+import {
+  ITEM_FILTERS,
+  ITEM_SORTS,
+  itemFilterKey,
+  itemSortKey,
+  filterItems,
+  filterCounts,
+  sortItems,
+  timingLine,
+  emptyLine,
+} from '../items-logic.js';
 
 /**
  * Items (spec 07, was Catalog): a search field, then everything grouped by
  * department in the order the store is walked. Each row has a round add
  * button; tapping the row opens the same item sheet as the List, with Add to
  * List in place of Remove. New items come from the Add Item row at the end.
+ *
+ * Spec 12 adds one row of chips (All, Due Soon, On Deal, Bought Before) and a
+ * sort (Aisle, A to Z, Last Bought) under the search. Both are per phone, and
+ * a search looks inside whatever the chip shows.
  */
 
 let query = '';
 
+/** Purchase history, worked out once per change to the trips. */
+let statsMemo = { trips: null, n: 0, stats: new Map() };
+function tripStats(trips) {
+  if (statsMemo.trips !== trips || statsMemo.n !== trips.length) {
+    statsMemo = { trips, n: trips.length, stats: itemStats(trips) };
+  }
+  return statsMemo.stats;
+}
+
 export function renderBrowse(ctx) {
   const state = store.getState();
-  const items = store.items();
+  const all = store.items();
   const depts = store.departments();
   const onList = new Set(Object.keys(state.list));
   const deals = dealsByItem(ctx.deals);
+  const stats = tripStats(state.trips);
+  const filter = itemFilterKey(state.prefs.itemsFilter);
+  const sort = itemSortKey(state.prefs.itemsSort);
+  const data = { stats, dealIds: new Set(deals.keys()) };
+  const counts = filterCounts(all, data);
+  const shown = filterItems(all, filter, data);
 
   const results = query
-    ? items
+    ? shown
         .map((item) => ({
           item,
           score:
@@ -35,13 +66,17 @@ export function renderBrowse(ctx) {
         .map((r) => r.item)
     : null;
 
-  const row = (item) => itemRow(ctx, item, onList.has(item.id), deals.get(item.id));
+  const row = (item) =>
+    itemRow(ctx, item, onList.has(item.id), deals.get(item.id), timingLine(stats.get(item.id), { filter, sort }));
+  const groups = results ? null : sortItems(shown, sort, { stats, departments: depts, filter });
 
   return h(
     'div',
     { class: 'items-page' },
-    pageHead(ctx, 'Items', pluralize(items.length, 'item')),
+    pageHead(ctx, 'Items', pluralize(all.length, 'item')),
     searchField(ctx),
+    filterChips(filter, counts),
+    shown.length ? sortSeg(sort) : null,
 
     results
       ? results.length
@@ -49,30 +84,76 @@ export function renderBrowse(ctx) {
         : h(
             'div',
             { class: 'quiet-empty' },
-            h('p', {}, `Nothing called “${query}” yet.`),
+            h('p', {}, filter === 'all' ? `Nothing called “${query}” yet.` : `Nothing called “${query}” here.`),
             h('button', { class: 'btn btn--primary', type: 'button', onClick: () => openEditor(ctx, null, query) }, 'Add Item'),
           )
-      : groupsByDept(items, depts).map(({ dept, items: group }) =>
-          h(
-            'section',
-            { class: 'lgroup' },
-            h(
-              'h3',
-              { class: 'lgroup__head' },
-              h('span', {}, dept.name),
-              h('span', { class: 'lgroup__count num' }, String(group.length)),
-            ),
-            h('ul', { class: 'ios-group items-rows' }, group.map(row)),
-          ),
-        ),
+      : groups.length
+        ? groups.map(({ label, items: group }) =>
+            label
+              ? h(
+                  'section',
+                  { class: 'lgroup' },
+                  h(
+                    'h3',
+                    { class: 'lgroup__head' },
+                    h('span', {}, label),
+                    h('span', { class: 'lgroup__count num' }, String(group.length)),
+                  ),
+                  h('ul', { class: 'ios-group items-rows' }, group.map(row)),
+                )
+              : h('ul', { class: 'ios-group items-rows' }, group.map(row)),
+          )
+        : h('div', { class: 'quiet-empty' }, h('p', {}, emptyLine(filter))),
 
-    h(
-      'div',
-      { class: 'ios-group' },
+    filter === 'all'
+      ? h(
+          'div',
+          { class: 'ios-group' },
+          h(
+            'button',
+            { class: 'ios-row ios-row--button', type: 'button', onClick: () => openEditor(ctx, null, query) },
+            'Add Item',
+          ),
+        )
+      : null,
+  );
+}
+
+/** One row of chips; the count shows on the ones that narrow the list. */
+function filterChips(filter, counts) {
+  return h(
+    'div',
+    { class: 'chips items-chips', role: 'group', 'aria-label': 'Show' },
+    ITEM_FILTERS.map(([value, label]) =>
       h(
         'button',
-        { class: 'ios-row ios-row--button', type: 'button', onClick: () => openEditor(ctx, null, query) },
-        'Add Item',
+        {
+          class: 'chip',
+          type: 'button',
+          'aria-pressed': String(filter === value),
+          onClick: () => store.setPref('itemsFilter', value),
+        },
+        label,
+        value !== 'all' && counts[value] ? h('span', { class: 'chip__count num' }, String(counts[value])) : null,
+      ),
+    ),
+  );
+}
+
+function sortSeg(sort) {
+  return h(
+    'div',
+    { class: 'seg', role: 'group', 'aria-label': 'Sort' },
+    ITEM_SORTS.map(([value, label]) =>
+      h(
+        'button',
+        {
+          class: 'seg__btn',
+          type: 'button',
+          'aria-pressed': String(sort === value),
+          onClick: () => store.setPref('itemsSort', value),
+        },
+        label,
       ),
     ),
   );
@@ -125,21 +206,10 @@ function searchField(ctx) {
   );
 }
 
-/** Departments in walking order, items A to Z inside; unknown departments under the last one. */
-function groupsByDept(items, depts) {
-  const fallback = depts.find((d) => d.id === 'other') ?? depts[depts.length - 1];
-  const buckets = new Map(depts.map((d) => [d.id, []]));
-  for (const item of items) {
-    const key = buckets.has(item.dept) ? item.dept : fallback.id;
-    buckets.get(key).push(item);
-  }
-  return depts
-    .map((dept) => ({ dept, items: buckets.get(dept.id).sort((a, b) => a.name.localeCompare(b.name)) }))
-    .filter((g) => g.items.length);
-}
-
-function itemRow(ctx, item, isOnList, deal) {
-  const sub = [item.note, item.person ? `For ${store.personName(item.person) ?? 'someone'}` : null].filter(Boolean).join(' · ');
+function itemRow(ctx, item, isOnList, deal, timing = null) {
+  const sub = [timing, item.note, item.person ? `For ${store.personName(item.person) ?? 'someone'}` : null]
+    .filter(Boolean)
+    .join(' · ');
   return h(
     'li',
     { class: 'irow' },

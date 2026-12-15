@@ -3296,3 +3296,28 @@ body.is-edge-swiping:has(#save-banner:not([hidden])) #app {
 .store-row__edit {
   flex: none;
 }
+
+/* Items (spec 12): one row of chips under the search, scrolling sideways if
+   the screen is narrow, then the sort. */
+.items-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  margin: 0 0 0.7rem;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.items-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.items-chips .chip {
+  flex: none;
+  white-space: nowrap;
+}
+
+.chip__count {
+  margin-left: 0.35rem;
+  font-weight: 600;
+  opacity: 0.65;
+}
