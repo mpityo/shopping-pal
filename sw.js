@@ -51,6 +51,7 @@ const SHELL = [
   'assets/js/views/ai-hints.js',
   'assets/js/views/item-picker.js',
   'assets/js/list-logic.js',
+  'assets/js/items-logic.js',
   'assets/js/presence.js',
   'assets/js/row-swipe.js',
   'assets/js/swipe-back.js',
