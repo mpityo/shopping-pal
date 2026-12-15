@@ -138,3 +138,36 @@ test('a damaged backup changes nothing', () => {
   assert.throws(() => store.importData('{"trips": "nope"}', { merge: false }));
   assert.equal(store.listCount(), 1);
 });
+
+test('stores (spec 10): add, switch, edit routes per store, reset one, remove', () => {
+  fresh();
+  assert.equal(store.currentStore().name, 'Walmart Neighborhood Market');
+  store.setDepartment('dairy', { order: 999 });
+  const id = store.addStore({ name: 'Publix', place: 'Park Blvd', lat: 27.84, lng: -82.7 });
+  assert.equal(store.currentStoreId(), id, 'a new store becomes this phone’s');
+  assert.notEqual(store.departments().find((d) => d.id === 'dairy').order, 999, 'Publix has its own order');
+  store.setDepartment('dairy', { order: 1, name: 'Milk & Eggs' });
+  assert.equal(store.departments()[0].id, 'dairy');
+  assert.equal(store.departments(store.stores()[0].id).find((d) => d.id === 'dairy').name, 'Milk & Eggs', 'names are shared');
+  assert.equal(store.departments(store.stores()[0].id).find((d) => d.id === 'dairy').order, 999, 'Walmart keeps its order');
+  store.resetDepartments();
+  assert.notEqual(store.departments()[0].id, 'dairy', 'reset clears only Publix');
+  assert.equal(store.departments(store.stores()[0].id).find((d) => d.id === 'dairy').order, 999);
+  assert.ok(store.stores().some((s) => s.id === id), 'reset keeps the store');
+  store.setCurrentStore(store.stores()[0].id);
+  store.resetDepartments();
+  assert.ok(store.stores().some((s) => s.id === id), 'resetting Walmart keeps other stores');
+  store.removeStore(id);
+  assert.equal(store.stores().length, 1);
+  assert.equal(store.currentStoreId(), 'walmart-pinellas-park');
+});
+
+test('an old backup restores its route as the Walmart store', () => {
+  fresh();
+  const old = JSON.stringify({ version: 1, list: {}, deptOverrides: { produce: { aisle: 'Left', order: 5 } }, trips: [] });
+  const checked = store.validateBackup(old);
+  assert.ok(checked.ok);
+  store.importData(old);
+  assert.equal(store.currentStore().place, 'Pinellas Park');
+  assert.equal(store.departments().find((d) => d.id === 'produce').aisle, 'Left');
+});

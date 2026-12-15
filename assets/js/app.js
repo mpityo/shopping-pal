@@ -4,6 +4,7 @@ import * as sync from './sync.js';
 import { loadDeals } from './deals-data.js';
 import { renderList } from './views/list.js';
 import { renderInStore } from './views/in-store.js';
+import { findStoreHere } from './views/store-picker.js';
 import { installEdgeSwipe, standalone } from './swipe-back.js';
 import { renderBrowse } from './views/browse.js';
 import { renderDeals } from './views/deals.js';
@@ -64,6 +65,8 @@ const ctx = {
   startShopping() {
     store.setPref('inStore', true);
     location.hash = '#/list?shop';
+    // Spec 10: a saved store within 400 m becomes this trip's store.
+    findStoreHere();
   },
   leaveShopping() {
     if (store.getState().prefs.inStore) store.setPref('inStore', false);

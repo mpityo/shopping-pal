@@ -7,6 +7,7 @@ import { addBox } from './add-box.js';
 import { entryRow, sortControl, groupContext } from './list.js';
 import { confirmSheet } from './sheet.js';
 import { dealsByItem } from './deal-info.js';
+import { storeChip } from './store-picker.js';
 
 /**
  * In-store mode (spec 06, route #/list?shop): the List with everything but
@@ -51,6 +52,7 @@ export function renderInStore(ctx) {
         'div',
         { class: 'store-head__title' },
         h('h2', {}, 'In Store'),
+        h('div', { class: 'store-head__store' }, storeChip(ctx)),
         h('div', { class: 'store-head__sub num' }, entries.length ? storeCount(entries.length - picked, picked) : 'Nothing on the list'),
       ),
       h(

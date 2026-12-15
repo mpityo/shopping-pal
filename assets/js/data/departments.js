@@ -5,6 +5,10 @@
  * perimeter departments (produce, meat, dairy) are walked first, then the
  * center aisles in numeric order. `aisle` is what the sign overhead says.
  *
+ * Since spec 10 this is the route of the "Walmart Neighborhood Market,
+ * Pinellas Park" store, and the starting order for any store added after it.
+ * It has never been checked against that store.
+ *
  * This is a sensible default layout, not live store data: Walmart publishes
  * no per-store aisle API. Every department below can be renumbered from
  * Settings, and every item can be reassigned to a different department, so

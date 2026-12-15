@@ -8,6 +8,7 @@ import { openItemSheet, removeWithUndo } from './item-sheet.js';
 import { actionSheet, confirmSheet } from './sheet.js';
 import { dealsByItem, dealTag, dealStore } from './deal-info.js';
 import { attachRowSwipe } from '../row-swipe.js';
+import { storeChip } from './store-picker.js';
 
 /**
  * The List (spec 06): the add box first, a card to start shopping, one row
@@ -75,17 +76,16 @@ export function groupContext() {
 
 // ── The card that starts a shop ──────────────────────────────────────────
 
-/** The store route is a Walmart Neighborhood Market layout (data/departments.js). */
-const STORE_NAME = 'Walmart Neighborhood';
-
 function shopCard(ctx, entries, dealIds, dealsAt) {
   const s = listSummary(entries, dealIds);
   if (!s.count) {
     return h('div', { class: 'shop-card shop-card--empty' }, h('div', { class: 'shop-card__title' }, 'Nothing on the list'));
   }
-  const sub = [STORE_NAME, s.onDeal ? `${s.onDeal} on BOGO${dealsAt ? ` at ${dealsAt}` : ''}` : null, s.picked ? `${s.picked} picked up` : null]
+  // The store is a small chip (spec 10): tap it to shop another store's aisle order.
+  const rest = [s.onDeal ? `${s.onDeal} on BOGO${dealsAt ? ` at ${dealsAt}` : ''}` : null, s.picked ? `${s.picked} picked up` : null]
     .filter(Boolean)
     .join(' · ');
+  const sub = [storeChip(ctx), rest ? h('span', {}, ` · ${rest}`) : null];
   // Counts are what's left to get (spec 09); picked-up things are in the line below.
   const title = !s.left
     ? [h('span', { class: 'shop-card__all' }, 'All picked up')]
