@@ -1,4 +1,5 @@
 import { h, matchScore, modal, toast, pluralize } from '../util.js';
+import { pageHead } from './frame.js';
 import * as store from '../store.js';
 import { allDeals, matchDealsToCatalog, feedAgeDays, isStale } from '../deals-data.js';
 import { formatLongDate } from '../insights.js';
@@ -23,17 +24,7 @@ export function renderDeals(ctx) {
   return h(
     'div',
     {},
-    h(
-      'div',
-      { class: 'page-head' },
-      h('p', { class: 'eyebrow' }, 'Publix'),
-      h('h2', {}, 'This week’s BOGOs'),
-      h(
-        'p',
-        {},
-        'Buy-one-get-one deals from the Publix weekly ad, cross-referenced against the things you actually buy.',
-      ),
-    ),
+    pageHead(ctx, 'Deals', 'Publix buy one, get one'),
 
     feedStatus(feed, state),
 
@@ -213,12 +204,12 @@ function feedStatus(feed, state) {
     return h(
       'div',
       { class: 'notice notice--warn' },
-      h('strong', {}, `Only part of the ad came through — ${pluralize(feed.deals.length, 'deal')}`),
+      h('strong', {}, `Only part of the ad came through: ${pluralize(feed.deals.length, 'deal')}`),
       'One of the sources did not answer, so this is not the whole week. The rest of the ad is in store, and deals can be added by hand below.',
       h(
         'p',
         { class: 'dept-note', style: { marginTop: '0.5rem', marginBottom: 0 } },
-        `Refreshed ${formatLongDate(feed.updated.slice(0, 10))} — ${feed.partialError}`,
+        `Refreshed ${formatLongDate(feed.updated.slice(0, 10))}: ${feed.partialError}`,
       ),
     );
   }
@@ -230,7 +221,7 @@ function feedStatus(feed, state) {
       h('strong', {}, `Ad updated ${formatLongDate(feed.updated.slice(0, 10))}`),
       [
         feed.store ? `Store: ${feed.store}.` : null,
-        feed.validThrough ? `Valid through ${feed.validThrough}.` : null,
+        feed.validThrough ? `Ends ${formatLongDate(feed.validThrough.slice(0, 10)).replace(/, \d{4}$/, '')}.` : null,
         `${pluralize(feed.deals.length, 'BOGO deal')} in the feed.`,
         manualCount ? `${pluralize(manualCount, 'deal')} added by hand.` : null,
       ]
@@ -245,7 +236,7 @@ function feedStatus(feed, state) {
       'div',
       { class: 'notice notice--warn' },
       h('strong', {}, `The BOGO feed is ${age} days old`),
-      'The deals below may have expired — check the ad in store, or add this week’s deals by hand.',
+      'The deals below may have expired. Check the ad in store, or add this week’s deals by hand.',
       lastAttemptLine(feed),
     );
   }
@@ -279,7 +270,7 @@ function lastAttemptLine(feed) {
     'p',
     { class: 'dept-note', style: { marginTop: '0.5rem', marginBottom: 0 } },
     `Last refresh attempt ${formatLongDate(feed.lastAttempt.slice(0, 10))}`,
-    feed.lastError ? ` — it failed: ${feed.lastError}` : '.',
+    feed.lastError ? `. It failed: ${feed.lastError}` : '.',
   );
 }
 
@@ -345,7 +336,7 @@ function addAsNewItem(ctx, deal) {
   const dept = h(
     'select',
     { id: 'deal-item-dept' },
-    depts.map((d) => h('option', { value: d.id }, `${d.name} — ${d.aisle}`)),
+    depts.map((d) => h('option', { value: d.id }, `${d.name} · ${d.aisle}`)),
   );
 
   const dialog = modal(
@@ -362,7 +353,7 @@ function addAsNewItem(ctx, deal) {
           ctx.rerender();
         },
       },
-      h('p', { class: 'hint' }, 'This is not in your catalog yet — give it a name you’d recognize and an aisle.'),
+      h('p', { class: 'hint' }, 'This is not in your catalog yet. Give it a name you’d recognize and an aisle.'),
       h('div', { class: 'field' }, h('label', { for: 'deal-item-name' }, 'Name'), name),
       h('div', { class: 'field' }, h('label', { for: 'deal-item-dept' }, 'Department / aisle'), dept),
       h(

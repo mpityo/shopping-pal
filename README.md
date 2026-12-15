@@ -1,7 +1,9 @@
-# Shopping Pal
+# Cartload
 
-The weekly grocery list, moved out of Notes. A static site — no server, no
-accounts, no build step — hosted on GitHub Pages.
+The household grocery list, moved out of Notes. A sibling of
+[Pinload](https://pinloaded.com). A static site with no accounts and no build
+step, hosted on GitHub Pages. (It was called Shopping Pal; the repo name,
+storage keys and invite links are unchanged.)
 
 It answers the things Notes could not:
 
@@ -25,11 +27,15 @@ It answers the things Notes could not:
 
 | Tab | What it does |
 | --- | --- |
-| **This week** | The working list. Type to add, check things off in the store, tap **Finish trip** when you are done. |
-| **Catalog** | All 171 items from the Notes list. Search, filter, edit an item's aisle, add new ones. |
-| **BOGOs** | The Publix ad, with your regulars called out. |
+| **List** | The working list. Type to add, check things off in the store, tap **Finish trip** when you are done. |
+| **Items** | All 171 items from the Notes list. Search, filter, edit an item's aisle, add new ones. |
+| **Deals** | The Publix BOGO ad, with your regulars called out. |
 | **Trends** | Everything computed from finished trips. |
-| **Setup** | Who's in the household, the shared list, Claude, the store route, and export/import of your data. |
+| **Settings** | The round button at the top right of each tab. Who's in the household, the shared list, the assistant, the store route, and export/import of your data. |
+
+The look follows Pinload's (specs 05 to 07). On Android it uses Roboto, a
+full-width tab bar and the system back gesture. The icon is drawn in
+`tools/icon/make-icons.cjs`.
 
 ## Importing receipts
 

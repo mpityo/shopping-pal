@@ -36,7 +36,7 @@ The main job does not change: a fast, shared list you add to and check off mid-s
 - iPhone: Pinload's floating glass tab bar. Android: a full-width bottom bar in Android's style (detected by user agent; the same markup with a class).
 - Each tab has a large title, with a ⋯ button where the tab has actions and a round profile button that opens **Settings** (was Setup) as a pull-down sheet, as in Pinload spec 41. The Setup route id stays `settings`.
 - The web header ("SP Shopping Pal / WEEKLY LIST & STORE ROUTE"), the black "saved on this device" strip and the footer essay are removed. Sync and save problems still show, as a banner, only when something is wrong.
-- Back: every sheet and pushed page is a history entry, so Android's back gesture and button close it. Pinload's swipe-from-left-edge back is copied for iPhone only and stays off on Android, where it would fight the system gesture.
+- Back: every sheet and pushed page is a history entry, so Android's back gesture and button close it. Pinload's swipe-from-left-edge back is copied for iPhone only, in part 2 alongside in-store mode, and stays off on Android, where it would fight the system gesture.
 - The BOGO toast that sat over the content is removed; the List shows one deals row instead (spec 06).
 
 ## Voice

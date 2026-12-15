@@ -1,4 +1,5 @@
 import { h, pluralize, modal, toast, localDate } from '../util.js';
+import { pageHead } from './frame.js';
 import * as store from '../store.js';
 import { departmentName } from '../data/departments.js';
 import { openImporter, aliasManager } from './receipts.js';
@@ -31,7 +32,7 @@ export function renderTrends(ctx) {
     return h(
       'div',
       {},
-      head(0),
+      head(ctx, 0),
       h(
         'div',
         { class: 'empty' },
@@ -39,7 +40,7 @@ export function renderTrends(ctx) {
         h(
           'p',
           {},
-          'Trends come from finished trips, so there is nothing to chart until you check items off and tap “Finish trip”. The quickest way to get real history is to import a few old receipts — that fills in what you bought, when, and what it cost.',
+          'Trends come from finished trips, so there is nothing to chart until you check items off and tap “Finish trip”. The quickest way to get real history is to import a few old receipts. That fills in what you bought, when, and what it cost.',
         ),
         h(
           'div',
@@ -61,7 +62,7 @@ export function renderTrends(ctx) {
   return h(
     'div',
     {},
-    head(trips.length),
+    head(ctx, trips.length),
 
     h(
       'div',
@@ -77,7 +78,7 @@ export function renderTrends(ctx) {
       'div',
       { class: 'notice' },
       h('strong', {}, `Last trip: ${formatLongDate(lastTrip.date)}`),
-      `${pluralize(lastTrip.items.length, 'item')} — ${relativeDays(
+      `${pluralize(lastTrip.items.length, 'item')} · ${relativeDays(
         Math.round((Date.now() - new Date(`${lastTrip.date}T12:00:00`)) / 86_400_000),
       )}.`,
     ),
@@ -99,20 +100,8 @@ export function renderTrends(ctx) {
   );
 }
 
-function head(count) {
-  return h(
-    'div',
-    { class: 'page-head' },
-    h('p', { class: 'eyebrow' }, 'Insights'),
-    h('h2', {}, 'Trends'),
-    h(
-      'p',
-      {},
-      count
-        ? `What you actually buy, drawn from ${pluralize(count, 'recorded trip')}.`
-        : 'What you actually buy, once there are trips to draw from.',
-    ),
-  );
+function head(ctx, count) {
+  return pageHead(ctx, 'Trends', count ? pluralize(count, 'trip') : '');
 }
 
 function stat(value, label) {
@@ -284,7 +273,7 @@ function adoptDialog(ctx, entry) {
   const deptSelect = h(
     'select',
     { id: 'adopt-dept' },
-    store.departments().map((d) => h('option', { value: d.id }, `${d.name} — ${d.aisle}`)),
+    store.departments().map((d) => h('option', { value: d.id }, `${d.name} · ${d.aisle}`)),
   );
   const personSelect = h(
     'select',
@@ -295,7 +284,7 @@ function adoptDialog(ctx, entry) {
   const existingPicker = h(
     'select',
     { id: 'adopt-existing' },
-    h('option', { value: '' }, '— it is something new —'),
+    h('option', { value: '' }, 'Something new'),
     store
       .items()
       .sort((a, b) => a.name.localeCompare(b.name))
@@ -453,7 +442,7 @@ function narrativeFacts(trips, stats) {
             .slice(0, 6)
             .map(([dept, cents]) => ({ department: departmentName(dept), total: formatMoney(cents) })),
         }
-      : 'No prices recorded yet — do not discuss money.',
+      : 'No prices recorded yet. Do not discuss money.',
 
     boughtMostOften: all
       .sort((a, b) => b.count - a.count)
@@ -508,7 +497,7 @@ function narrativeCard(ctx, trips, stats) {
       h(
         'p',
         { class: 'dept-note', style: { marginTop: '0.75rem' } },
-        `Written by ${ai.MODELS.narrate} from the figures on this page${at ? ` on ${formatLongDate(at.slice(0, 10))}` : ''}. Every number here is the app's own — Claude was given them, not asked to work them out.`,
+        `Written by ${ai.MODELS.narrate} from the figures on this page${at ? ` on ${formatLongDate(at.slice(0, 10))}` : ''}. Every number here is the app's own. The assistant was given them, not asked to work them out.`,
       ),
     );
   }
@@ -526,7 +515,7 @@ function narrativeCard(ctx, trips, stats) {
         h(
           'div',
           { class: 'notice notice--warn' },
-          h('strong', {}, 'Could not reach Claude'),
+          h('strong', {}, 'Couldn’t reach the assistant'),
           err.message,
         ),
       );
@@ -546,10 +535,10 @@ function narrativeCard(ctx, trips, stats) {
       h(
         'p',
         { class: 'dept-note' },
-        `A written read of the figures below — what is becoming a regular, what has quietly stopped, what is overdue. Costs a fraction of a cent, and only re-runs when you ask or when there is a new trip.`,
+        `A written read of the figures below: what is becoming a regular, what has quietly stopped, what is overdue. Costs a fraction of a cent, and only re-runs when you ask or when there is a new trip.`,
       ),
     );
-    actions.append(h('button', { class: 'btn btn--primary btn--sm', onClick: run }, 'Ask Claude to read this'));
+    actions.append(h('button', { class: 'btn btn--primary btn--sm', onClick: run }, 'Write Summary'));
   }
 
   return h(
@@ -619,7 +608,7 @@ function spendCard(ctx, trips) {
         ? h(
             'div',
             { style: { marginBottom: '1.25rem' } },
-            h('p', { class: 'eyebrow' }, 'By store'),
+            h('p', { class: 'eyebrow' }, 'By Store'),
             h(
               'ul',
               { class: 'bars' },
@@ -639,11 +628,11 @@ function spendCard(ctx, trips) {
             ),
           )
         : null,
-      h('p', { class: 'eyebrow' }, 'By department'),
+      h('p', { class: 'eyebrow' }, 'By Department'),
       h(
         'p',
         { class: 'dept-note', style: { marginTop: '-0.2rem' } },
-        `Shelf prices, before tax and savings — ${formatMoney(spend.lineCents)} in total.`,
+        `Shelf prices, before tax and savings: ${formatMoney(spend.lineCents)} in total.`,
       ),
       h(
         'ul',
@@ -906,7 +895,7 @@ function historyCard(ctx, trips) {
             h(
               'div',
               { class: 'row__meta' },
-              `${pluralize(trip.items.length, 'item')} — ${trip.items
+              `${pluralize(trip.items.length, 'item')} · ${trip.items
                 .slice(0, 6)
                 .map((i) => i.name)
                 .join(', ')}${trip.items.length > 6 ? '…' : ''}`,

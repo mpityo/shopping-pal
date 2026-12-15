@@ -659,10 +659,10 @@ export function validateBackup(text) {
   try {
     data = JSON.parse(text);
   } catch {
-    return { ok: false, error: 'That file is not a Shopping Pal backup (it is not valid JSON).' };
+    return { ok: false, error: 'That file isn’t a Cartload backup (it isn’t valid JSON).' };
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    return { ok: false, error: 'That file is not a Shopping Pal backup.' };
+    return { ok: false, error: 'That file isn’t a Cartload backup.' };
   }
   const known = Object.keys(defaultState());
   if (!known.some((k) => k !== 'version' && k !== 'prefs' && k in data)) {
