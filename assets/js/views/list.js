@@ -21,6 +21,7 @@ import { openItemSheet, removeWithUndo } from './item-sheet.js';
 import { actionSheet, confirmSheet } from './sheet.js';
 import { dealsByItem, dealTag, dealStore, dealsHere, dealHere } from './deal-info.js';
 import { attachRowSwipe } from '../row-swipe.js';
+import { shouldOffer, markAsked, askForBadge } from '../badge.js';
 import { storeChip } from './store-picker.js';
 import { HOLD_MS, reducedMotion, rowPositions, flip } from '../motion.js';
 import { takeArrival } from '../presence.js';
@@ -55,6 +56,7 @@ export function renderList(ctx) {
     headingOut(),
     whoCard(ctx),
     shopCard(ctx, entries, dealIds, here ? dealStore(ctx.deals) : null, here),
+    entries.length ? badgeOffer(ctx) : null,
     dealsRow(ctx, entries, allDeals),
     entries.length ? sortControl(sort) : null,
     groups.map((g) =>
@@ -247,6 +249,45 @@ function headingOut() {
     { class: 'heading-out', role: 'status' },
     h('span', { class: 'too__dot', 'aria-hidden': 'true' }),
     h('span', {}, headingOutLine(name)),
+  );
+}
+
+/**
+ * Spec 21: on an iPhone Home Screen app that hasn't been asked, one quiet line
+ * offers the icon badge. Either answer hides it for good; Settings keeps it.
+ */
+function badgeOffer(ctx) {
+  if (!shouldOffer()) return null;
+  return h(
+    'div',
+    { class: 'badge-offer' },
+    h('span', { class: 'badge-offer__text' }, 'Show what\'s left on the app icon?'),
+    h(
+      'button',
+      {
+        class: 'badge-offer__on',
+        type: 'button',
+        onClick: async () => {
+          const state = await askForBadge();
+          ctx.rerender();
+          if (state === 'blocked') toast('Notifications are off for Cartload, so the icon stays plain.');
+        },
+      },
+      'Turn On',
+    ),
+    h(
+      'button',
+      {
+        class: 'badge-offer__x',
+        type: 'button',
+        'aria-label': 'Not now',
+        onClick: () => {
+          markAsked();
+          ctx.rerender();
+        },
+      },
+      '×',
+    ),
   );
 }
 

@@ -2172,6 +2172,46 @@ body.in-sheet main {
 }
 
 /* Spec 19: "Matt is shopping. Add anything now." on the other phone */
+/* Spec 21: the one-time offer of the app icon badge */
+.badge-offer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 1rem;
+  padding: 6px 6px 6px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  font-size: 15px;
+}
+
+.badge-offer__text {
+  flex: 1;
+}
+
+.badge-offer__on,
+.badge-offer__x {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  min-height: 36px;
+  border-radius: 999px;
+}
+
+.badge-offer__on {
+  padding: 0 14px;
+  background: var(--brand-tint);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.badge-offer__x {
+  width: 36px;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 18px;
+}
+
 .heading-out {
   display: flex;
   align-items: center;

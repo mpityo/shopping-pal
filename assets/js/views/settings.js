@@ -10,6 +10,7 @@ import { formatLongDate } from '../insights.js';
 import { confirmSheet } from './sheet.js';
 import { addStoreSheet, editStoreSheet } from './store-picker.js';
 import { HOME_STORE, storeShort } from '../stores.js';
+import { currentBadgeState, askForBadge, BADGE_VALUE } from '../badge.js';
 
 /**
  * Settings (spec 07): a sheet with an inset list, each row opening its own
@@ -21,6 +22,8 @@ const PAGES = [
   { id: 'route', title: 'Stores', value: () => storeShort(store.currentStore()), draw: (ctx) => [storesCard(ctx), aisleEditor(ctx, store.departments())] },
   { id: 'words', title: 'Receipt Words', value: () => String(Object.keys(store.getState().aliases).length), draw: (ctx) => receiptWords(ctx) },
   { id: 'assistant', title: 'Assistant', value: () => (ai.hasKey() ? 'On' : 'Off'), draw: (ctx, state) => assistCard(ctx, state) },
+  // Spec 21: only on a phone that can badge a web app's icon.
+  { id: 'badge', title: 'App Icon Badge', value: () => BADGE_VALUE[currentBadgeState()], hidden: () => currentBadgeState() === 'none', draw: (ctx) => badgeCard(ctx) },
   { id: 'backup', title: 'Backup & Restore', value: () => '', draw: (ctx, state) => [dataCard(ctx, state), archivedCard(ctx, state)] },
   { id: 'about', title: 'About', value: () => '', draw: () => aboutCard() },
 ];
@@ -62,7 +65,7 @@ export function renderSettings(ctx) {
     h(
       'div',
       { class: 'ios-group' },
-      PAGES.map((p) => {
+      PAGES.filter((p) => !p.hidden?.()).map((p) => {
         const value = p.value();
         return h(
           'button',
@@ -768,6 +771,45 @@ function archivedCard(ctx, state) {
         { class: 'dept-note' },
         state.archived.map((id) => names.get(id) ?? id).join(' · '),
       ),
+    ),
+  );
+}
+
+// ── App icon badge (spec 21) ─────────────────────────────────────────────
+
+const BADGE_LINES = {
+  on: 'On. The icon shows how many things are left on the list.',
+  off: 'The iPhone asks once before an app can badge its icon. Cartload never sends notifications.',
+  blocked: 'Notifications are off for Cartload, so the icon stays plain. Turn them on in the iPhone\'s Settings, under Notifications, then Cartload.',
+  install: 'Add Cartload to your Home Screen first: in Safari, tap Share, then Add to Home Screen.',
+  none: 'This phone doesn\'t show counts on web app icons.',
+};
+
+function badgeCard(ctx) {
+  const state = currentBadgeState();
+  return h(
+    'section',
+    { class: 'card' },
+    h(
+      'div',
+      { class: 'card__body' },
+      h('p', { style: { margin: 0 } }, 'Shows how many things are left on Cartload\'s icon, like Mail\'s unread count.'),
+      h('p', { style: { margin: '0.6rem 0 0', color: 'var(--ink-2)', fontSize: '0.9rem' } }, BADGE_LINES[state]),
+      state === 'off'
+        ? h(
+            'button',
+            {
+              class: 'btn btn--primary',
+              type: 'button',
+              style: { marginTop: '0.9rem' },
+              onClick: async () => {
+                await askForBadge();
+                ctx.rerender();
+              },
+            },
+            'Turn On',
+          )
+        : null,
     ),
   );
 }

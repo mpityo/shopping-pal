@@ -69,7 +69,8 @@ test('the badge counts every item before a shop, then what is left', () => {
   assert.equal(L.badgeCount(entries.slice(0, 2), true), 2);
   assert.equal(L.badgeCount(entries), 2);
   assert.equal(L.badgeCount([{ checked: true }]), 0);
-  assert.match(read('assets/js/app.js'), /setAppBadge/);
+  assert.match(read('assets/js/badge.js'), /setAppBadge/);
+  assert.match(read('assets/js/app.js'), /showBadge\(listCount\)/);
 });
 
 test('deals are tied to the store you shop', () => {
