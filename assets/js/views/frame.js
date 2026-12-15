@@ -4,9 +4,14 @@ import { h } from '../util.js';
  * A tab's large title, with the round profile button that opens Settings.
  * Settings itself gets a Done button in its place.
  */
-export function pageHead(ctx, title, sub = '', { done = false } = {}) {
+export function pageHead(ctx, title, sub = '', { done = false, actions = [] } = {}) {
   const button = done
-    ? h('button', { class: 'head-btn head-btn--done', type: 'button', onClick: () => ctx.closeSettings() }, 'Done')
+    ? h(
+        'button',
+        // data-back: the iPhone swipe back presses it (spec 06).
+        { class: 'head-btn head-btn--done', type: 'button', 'data-back': 'settings', onClick: () => ctx.closeSettings() },
+        'Done',
+      )
     : h(
         'button',
         {
@@ -20,7 +25,7 @@ export function pageHead(ctx, title, sub = '', { done = false } = {}) {
   return h(
     'div',
     { class: 'page-head' },
-    h('div', { class: 'page-head__row' }, h('h2', {}, title), button),
+    h('div', { class: 'page-head__row' }, h('h2', {}, title), h('div', { class: 'page-head__btns' }, actions, button)),
     sub ? h('p', {}, sub) : null,
   );
 }

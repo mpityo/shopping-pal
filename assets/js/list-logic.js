@@ -1,0 +1,167 @@
+/**
+ * The List and in-store mode, without the DOM (spec 06): how the list is
+ * grouped for each sort, which group you are in while shopping, and the
+ * short plain words the screens use for counts and dates. Tested in Node.
+ */
+
+/** Sort options, as `prefs.groupBy` values (unchanged from Shopping Pal) and their labels. */
+export const SORTS = [
+  ['dept', 'Aisle'],
+  ['section', 'Section'],
+  ['person', 'Person'],
+  ['none', 'A to Z'],
+];
+
+export function sortKey(value) {
+  return SORTS.some(([key]) => key === value) ? value : 'dept';
+}
+
+const byName = (a, b) => String(a.name).localeCompare(String(b.name));
+
+/**
+ * Group list entries for a sort.
+ *
+ *   dept:    by each item's department, in the store's walking order
+ *   section: by the Notes section, in catalog order (`sections`), new ones last
+ *   person:  by who it's for, in household order, with Everyone last
+ *   none:    one group, A to Z
+ *
+ * Returns [{ key, label, items, total, picked, left }], items A to Z.
+ */
+export function groupEntries(entries, sort, { departments = [], sections = [], people = [] } = {}) {
+  sort = sortKey(sort);
+  const buckets = new Map();
+  const add = (key, label, rank, entry) => {
+    if (!buckets.has(key)) buckets.set(key, { key, label, rank, items: [] });
+    buckets.get(key).items.push(entry);
+  };
+
+  const deptRank = new Map(departments.map((d, i) => [d.id, i]));
+  const sectionRank = new Map(sections.map((s, i) => [s, i]));
+  const personRank = new Map(people.map((p, i) => [p.id, i]));
+  const fallbackDept = departments.find((d) => d.id === 'other') ?? departments[departments.length - 1];
+
+  for (const entry of entries) {
+    if (sort === 'dept') {
+      const dept = departments.find((d) => d.id === entry.dept) ?? fallbackDept;
+      if (dept) add(dept.id, dept.name, deptRank.get(dept.id) ?? 999, entry);
+      else add('other', 'Other', 999, entry);
+    } else if (sort === 'section') {
+      const section = entry.section || 'Other';
+      add(section, section, sectionRank.get(section) ?? 900, entry);
+    } else if (sort === 'person') {
+      if (entry.person) {
+        const person = people.find((p) => p.id === entry.person);
+        const name = person?.name && !/^Person \d+$/.test(person.name) ? person.name : 'Someone';
+        add(`p:${entry.person}`, name, personRank.get(entry.person) ?? 900, entry);
+      } else {
+        add('everyone', 'Everyone', 1000, entry);
+      }
+    } else {
+      add('all', 'All Items', 0, entry);
+    }
+  }
+
+  return [...buckets.values()]
+    .sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label))
+    .map(({ key, label, items }) => {
+      const sorted = [...items].sort(byName);
+      const picked = sorted.filter((e) => e.checked).length;
+      return { key, label, items: sorted, total: sorted.length, picked, left: sorted.length - picked };
+    });
+}
+
+/** Unchecked first, checked after, each A to Z, so the next thing to get is at the top. */
+export function shoppingOrder(items) {
+  return [...items].sort((a, b) => Number(Boolean(a.checked)) - Number(Boolean(b.checked)) || byName(a, b));
+}
+
+/**
+ * In-store mode's layout of the groups.
+ *   current: the first group with something left, or null when all is picked up
+ *   rest:    the other groups with something left ("Still to Get")
+ *   done:    groups with nothing left, folded into a line each
+ * Each group's items are in shopping order.
+ */
+export function inStorePlan(groups) {
+  const ordered = groups.map((g) => ({ ...g, items: shoppingOrder(g.items) }));
+  const current = ordered.find((g) => g.left > 0) ?? null;
+  return {
+    current,
+    rest: ordered.filter((g) => g.left > 0 && g !== current),
+    done: ordered.filter((g) => g.left === 0),
+  };
+}
+
+/** The numbers on the List's Start Shopping card. `dealIds`: ids of items on BOGO. */
+export function listSummary(entries, dealIds = new Set()) {
+  return {
+    count: entries.length,
+    aisles: new Set(entries.map((e) => e.dept || 'other')).size,
+    onDeal: entries.filter((e) => dealIds.has(e.id) || /bogo/i.test(e.note || '')).length,
+    picked: entries.filter((e) => e.checked).length,
+  };
+}
+
+export function plural(n, one, many = `${one}s`) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** A YYYY-MM-DD date as a local calendar day (noon, so no time zone tips it over). */
+function localDay(iso) {
+  const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d, 12);
+}
+
+/**
+ * When a deal ends, in plain words: "today", "tomorrow", "Tuesday" within
+ * the week, then "Dec 22". Null for a date that can't be read or has passed.
+ */
+export function endsOn(iso, now = new Date()) {
+  const day = localDay(iso);
+  if (!day) return null;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+  const days = Math.round((day - today) / 86_400_000);
+  if (days < 0) return null;
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  if (days < 7) return day.toLocaleDateString('en-US', { weekday: 'long' });
+  return day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+/** "just now", "4 min ago", "2 hr ago". */
+export function ago(ts, now = Date.now()) {
+  const mins = Math.floor((now - ts) / 60_000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  return `${Math.floor(mins / 60)} hr ago`;
+}
+
+/** "Publix store #111" -> "Publix". */
+export function storeShortName(name) {
+  const text = String(name || '').trim();
+  if (!text) return 'Publix';
+  return text.replace(/\s*(store\s*)?#?\d+\s*$/i, '').trim() || 'Publix';
+}
+
+/** Which ad a deals-row snooze belongs to: a new ad brings the row back. */
+export function adKey(feed) {
+  return feed?.validThrough || feed?.updated || null;
+}
+
+/**
+ * Picks out what another phone just checked off, from the list before and
+ * after a change that came over live sync. Only checks made in the last
+ * `windowMs` count, so the first sync of an old list isn't news.
+ */
+export function newRemoteChecks(before, after, now = Date.now(), windowMs = 15 * 60_000) {
+  const out = [];
+  for (const [id, entry] of Object.entries(after || {})) {
+    if (!entry?.checked || before?.[id]?.checked) continue;
+    const at = entry.updatedAt ?? 0;
+    if (now - at > windowMs) continue;
+    out.push({ id, at });
+  }
+  return out.sort((a, b) => b.at - a.at);
+}

@@ -62,6 +62,10 @@ const defaultState = () => ({
     suggestionsOpen: false,
     theme: 'auto',
     lastSeenDeals: null,
+    /** In-store mode is open on this phone (spec 06): reopening the app goes back to it. */
+    inStore: false,
+    /** The ad whose "regulars are BOGO" row was dismissed on the List. */
+    dealsSnoozed: null,
     /**
      * Claude assistance, per device. Flat keys rather than a nested object so
      * they merge with the defaults on load. These only matter when a key has
@@ -229,6 +233,15 @@ export function setEntryNote(id, note) {
   const entry = state.list[id];
   if (!entry) return;
   entry.note = note;
+  entry.updatedAt = Date.now();
+  emit();
+}
+
+/** Who this week's entry is for; null is everyone. Overrides the catalog's default. */
+export function setEntryPerson(id, person) {
+  const entry = state.list[id];
+  if (!entry) return;
+  entry.person = person || null;
   entry.updatedAt = Date.now();
   emit();
 }

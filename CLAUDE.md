@@ -22,12 +22,13 @@ The household grocery list, shared live between two phones: Matt's iPhone and an
 ## Status (Dec 15, 2026)
 
 - Done: specs 01 to 04 (tests, fixes, live sync, PR 10 and 11) and specs 05 to 07 (written, PR 12).
-- Spec 05, Cartload part 1 (name, red list icon, tokens, four tabs, Settings sheet, Android frame, copy pass), is in PR 13.
+- Done: spec 05, Cartload part 1 (name, red list icon, tokens, four tabs, Settings sheet, Android frame, copy pass), PR 13.
+- Spec 06, Cartload part 2 (the List, in-store mode, the item sheet, iPhone swipe-back), is in PR 14. List logic is in `assets/js/list-logic.js` (tested); sheets go through `views/sheet.js` so each one is a history entry; in-store mode is `#/list?shop` and is remembered in `prefs.inStore`. "Shopping too" is read from checks that arrive over live sync and says "Someone", because live sync carries no device names.
 - Design board (pass 1 and the approved pass 2): https://claude.ai/artifact/HWGnCsAKdfC8Md516Xk8Bw
 
 ## Next
 
-1. **Spec 06, part 2:** the List (add box first, a Start Shopping card, a deals row, Sort: Aisle, Section, Person, A to Z), in-store mode (dark, the current aisle open with an accent outline, the add box at the bottom, "shopping too" from live presence, wake lock), the item sheet, and iPhone swipe-back (port `assets/js/swipe-back.js` from gym-pal).
-2. **Spec 07, part 3:** Items, Deals, Trends and Settings in the new look.
+1. **Spec 07, part 3:** Items, Deals, Trends and Settings in the new look. Reuse `views/sheet.js`, `views/item-sheet.js` (catalog mode), `views/deal-info.js` and the `.ios-group` rows from spec 06.
+2. **Later, small:** names on "shopping too" and "Alex added" second lines need live sync to carry a device or person name; the store name on the List card is fixed to Walmart Neighborhood.
 3. **Once both phones show Live:** remove the old GitHub vault sync (`sync.js` GitHub path, the token screens in `views/sharing.js`, and `data/vault.json` writes). That needs its own spec.
 4. **Later ideas (not started):** auto-import receipts forwarded to an address on pinloaded.com (Cloudflare Email Routing), and whether nutrition belongs in Cartload or in a separate sibling app.

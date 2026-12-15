@@ -3,6 +3,8 @@ import * as store from './store.js';
 import * as sync from './sync.js';
 import { loadDeals } from './deals-data.js';
 import { renderList } from './views/list.js';
+import { renderInStore } from './views/in-store.js';
+import { installEdgeSwipe, standalone } from './swipe-back.js';
 import { renderBrowse } from './views/browse.js';
 import { renderDeals } from './views/deals.js';
 import { renderTrends } from './views/trends.js';
@@ -46,6 +48,20 @@ const ctx = {
     if (history.state?.fromTab) history.back();
     else ctx.go(lastTab);
   },
+  /** In-store mode is its own history entry too (spec 06), and is remembered until Done or Finish. */
+  startShopping() {
+    store.setPref('inStore', true);
+    location.hash = '#/list?shop';
+  },
+  leaveShopping() {
+    if (store.getState().prefs.inStore) store.setPref('inStore', false);
+    if (!shopping()) return;
+    if (history.state?.fromTab) history.back();
+    else {
+      history.replaceState(null, '', `${location.pathname}#/list`);
+      render();
+    }
+  },
   initial() {
     const first = store.people()[0];
     const name = first ? store.personName(first.id) : '';
@@ -54,8 +70,15 @@ const ctx = {
 };
 
 const app = document.getElementById('app');
+/** The iPhone swipe back, where it is on; told after each draw whether the page has a Back. */
+let swipe = null;
 const navHost = document.getElementById('nav');
 const syncHost = document.getElementById('status-banner');
+
+/** In-store mode: the List's route with `?shop` (spec 06). */
+function shopping() {
+  return currentRoute() === 'list' && hashParams().has('shop');
+}
 
 function currentRoute() {
   const match = /^#\/(\w+)/.exec(location.hash);
@@ -70,7 +93,11 @@ function render(opts = {}) {
   const route = ROUTES.find((r) => r.id === ctx.route);
 
   if (!route.sheet) lastTab = route.id;
+  const inStore = shopping();
   document.body.classList.toggle('in-sheet', Boolean(route.sheet));
+  document.body.classList.toggle('in-store', inStore);
+  themeColor(inStore);
+  wakeLock(inStore);
   renderNav();
   renderSyncStatus();
   renderSaveBanner();
@@ -80,7 +107,7 @@ function render(opts = {}) {
   const selectionStart = active?.selectionStart ?? null;
 
   clear(app);
-  app.append(route.render(ctx));
+  app.append(inStore ? renderInStore(ctx) : route.render(ctx));
 
   if (focusId) {
     const next = document.getElementById(focusId);
@@ -96,8 +123,46 @@ function render(opts = {}) {
     }
   }
 
-  document.title = route.id === 'list' ? 'Cartload' : `${route.label} · Cartload`;
+  document.title = inStore ? 'In Store · Cartload' : route.id === 'list' ? 'Cartload' : `${route.label} · Cartload`;
+  swipe?.sync();
 }
+
+/** In-store mode is always dark (rubber), so the status bar is too. */
+function themeColor(inStore) {
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+    meta.dataset.color ??= meta.content;
+    meta.content = inStore ? '#151817' : meta.dataset.color;
+  }
+}
+
+// ── Keep the screen on in the store (spec 06) ────────────────────────────
+
+let lock = null;
+let pending = null; // the request on its way, if any
+async function wakeLock(on) {
+  if (pending) await pending.catch(() => {});
+  try {
+    if (on && !lock && 'wakeLock' in navigator && document.visibilityState === 'visible') {
+      pending = navigator.wakeLock.request('screen');
+      lock = await pending;
+      lock.addEventListener('release', () => {
+        lock = null;
+      });
+    } else if (!on && lock) {
+      await lock.release();
+      lock = null;
+    }
+  } catch {
+    // Not allowed here (low battery, an old browser): the shop goes on.
+    lock = null;
+  } finally {
+    pending = null;
+  }
+}
+// The phone lets go of the lock when the app is put away; take it again on return.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') wakeLock(shopping());
+});
 
 function renderNav() {
   const listCount = store.listCount();
@@ -290,7 +355,12 @@ async function consumeSharedReceipt() {
 window.addEventListener('hashchange', (event) => {
   // Remember that Settings was opened from inside the app, so Done can go
   // back one step instead of adding another history entry.
-  if (/#\/settings/.test(location.hash) && !/#\/settings/.test(new URL(event.oldURL).hash)) {
+  const old = new URL(event.oldURL).hash;
+  if (/#\/settings/.test(location.hash) && !/#\/settings/.test(old)) {
+    history.replaceState({ fromTab: true }, '');
+  }
+  // In-store mode, likewise, so Done steps back to the List.
+  if (SHOP_HASH.test(location.hash) && !SHOP_HASH.test(old)) {
     history.replaceState({ fromTab: true }, '');
   }
   if (consumeInviteKey()) openShared();
@@ -351,10 +421,25 @@ store.subscribe((state, meta = {}) => {
 
 sync.subscribe(() => renderSyncStatus());
 
+const SHOP_HASH = /^#\/list\?(?:.*&)?shop(?:&|=|$)/;
+
+// Reopening the app mid-shop goes back to in-store mode until Done or Finish.
+if (store.getState().prefs.inStore && currentRoute() === 'list' && !location.hash.includes('?')) {
+  history.replaceState(null, '', `${location.pathname}#/list?shop`);
+}
+
 consumeInviteKey();
 consumeSharedList();
 render();
 consumeSharedReceipt();
+
+// The iPhone swipe back (spec 06): in the Home Screen app only. In a Safari
+// tab Safari's own swipe does it, and on Android it would fight the system's
+// back gesture. (overflow-x: clip, which keeps the slid page from widening
+// the screen, is iOS 16+.)
+if (standalone() && !document.documentElement.classList.contains('android') && globalThis.CSS?.supports?.('overflow-x', 'clip')) {
+  swipe = installEdgeSwipe({ root: app });
+}
 
 /** Live sync when it is deployed, the GitHub file otherwise. */
 async function openShared() {
