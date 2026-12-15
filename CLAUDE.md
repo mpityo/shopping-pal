@@ -1,0 +1,33 @@
+# Cartload (repo: shopping-pal)
+
+The household grocery list, shared live between two phones: Matt's iPhone and an Android phone. It's a sibling of Pinload (mpityo/gym-pal, pinloaded.com). It isn't published to the App Store. It runs as a web app on GitHub Pages, added to the Home Screen.
+
+**The main job:** a fast, shared list that you add to and check off mid-shop. Don't let deals or trends crowd it out.
+
+## Conventions
+
+- Static site with no build step and no npm dependencies in the app. It uses plain ES modules in `assets/js/`, one stylesheet `assets/css/app.css` (tokens at the top, Cartload frame rules at the end), and views in `assets/js/views/`.
+- Tests: `npm test` (`node --test test/*.test.mjs`). The Tests workflow runs them on every pull request. Keep logic DOM-free where you can so it can be tested.
+- Work is written as numbered specs in `docs/specs/NN-*.md`, with one pull request per spec. Matt approves each direction before it's built.
+- Before a pull request, check the app in a browser at iPhone (390×844) and Android (412×915, Android user agent) sizes, in light and dark, with no console errors.
+- Copy: short and calm. Title case for things you tap, sentence case for everything else. No em dashes on screen. Use local, plain dates. Name AI features by what they do; Claude is named only on the key and consent card in Settings.
+- Android: use the system back (every sheet and page is a history entry), Roboto, and a full-width tab bar. The `html.android` class is set in `index.html`. Edge-swipe back is for iPhone only.
+
+## Don't break
+
+- Storage keys `shopping-pal.*`, the `shopping-pal-shared` cache, route ids (`list`, `browse`, `deals`, `trends`, `settings`), invite links (`#/list?k=`), and old backups.
+- Live sync: `worker/` (a Cloudflare Worker plus a Durable Object), `assets/js/live.js`, `records.js`, `crypto.js` and `config.js` (`LIVE_SYNC_URL`). It deploys from `.github/workflows/deploy-sync.yml` using the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets on Matt's Pinload Cloudflare account. Spec 04 has the design.
+- `data/vault.json` and `data/bogos.json` are updated by bots ("chore:" commits). Don't edit them by hand.
+
+## Status (Dec 15, 2026)
+
+- Done: specs 01 to 04 (tests, fixes, live sync, PR 10 and 11) and specs 05 to 07 (written, PR 12).
+- Spec 05, Cartload part 1 (name, red list icon, tokens, four tabs, Settings sheet, Android frame, copy pass), is in PR 13.
+- Design board (pass 1 and the approved pass 2): https://claude.ai/artifact/HWGnCsAKdfC8Md516Xk8Bw
+
+## Next
+
+1. **Spec 06, part 2:** the List (add box first, a Start Shopping card, a deals row, Sort: Aisle, Section, Person, A to Z), in-store mode (dark, the current aisle open with an accent outline, the add box at the bottom, "shopping too" from live presence, wake lock), the item sheet, and iPhone swipe-back (port `assets/js/swipe-back.js` from gym-pal).
+2. **Spec 07, part 3:** Items, Deals, Trends and Settings in the new look.
+3. **Once both phones show Live:** remove the old GitHub vault sync (`sync.js` GitHub path, the token screens in `views/sharing.js`, and `data/vault.json` writes). That needs its own spec.
+4. **Later ideas (not started):** auto-import receipts forwarded to an address on pinloaded.com (Cloudflare Email Routing), and whether nutrition belongs in Cartload or in a separate sibling app.

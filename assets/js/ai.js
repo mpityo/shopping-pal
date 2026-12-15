@@ -159,7 +159,7 @@ export function estimatedCents(u = usage()) {
  */
 async function call({ model, system, prompt, schema, maxTokens = 1024, signal }) {
   const key = getKey();
-  if (!key) throw new AiError('no-key', 'No Claude key on this device.');
+  if (!key) throw new AiError('no-key', 'No assistant key on this device.');
 
   const body = {
     model,
@@ -186,7 +186,7 @@ async function call({ model, system, prompt, schema, maxTokens = 1024, signal })
     });
   } catch (err) {
     if (err?.name === 'AbortError') throw err;
-    throw new AiError('offline', 'Could not reach Claude — check the connection.');
+    throw new AiError('offline', 'Couldn’t reach the assistant. Check your connection and try again.');
   }
 
   if (!response.ok) throw await httpError(response);
@@ -195,7 +195,7 @@ async function call({ model, system, prompt, schema, maxTokens = 1024, signal })
   recordUsage(model, data.usage);
 
   if (data.stop_reason === 'max_tokens') {
-    throw new AiError('truncated', 'Claude ran out of room before finishing.');
+    throw new AiError('truncated', 'The assistant ran out of room before finishing.');
   }
 
   const text = (data.content ?? [])
@@ -207,7 +207,7 @@ async function call({ model, system, prompt, schema, maxTokens = 1024, signal })
   try {
     return JSON.parse(text);
   } catch {
-    throw new AiError('bad-json', 'Claude returned something unreadable.');
+    throw new AiError('bad-json', 'The assistant returned something unreadable.');
   }
 }
 
@@ -227,18 +227,18 @@ async function httpError(response) {
     /* some errors are not JSON */
   }
   if (response.status === 401 || response.status === 403) {
-    return new AiError('bad-key', 'That key was rejected. Check it in Setup.');
+    return new AiError('bad-key', 'That key was rejected. Check it in Settings.');
   }
   if (response.status === 400 && /credit|billing/i.test(detail)) {
     return new AiError('billing', 'The Anthropic account has no credit.');
   }
   if (response.status === 429) {
-    return new AiError('rate-limit', 'Rate limited — try again in a moment.');
+    return new AiError('rate-limit', 'Too many requests. Try again in a moment.');
   }
   if (response.status >= 500) {
-    return new AiError('server', 'Claude is unavailable right now.');
+    return new AiError('server', 'The assistant is unavailable right now.');
   }
-  return new AiError('http', detail || `Claude returned ${response.status}.`);
+  return new AiError('http', detail || `The assistant returned ${response.status}.`);
 }
 
 /** Confirms a pasted key works, without spending anything meaningful. */

@@ -1,4 +1,5 @@
 import { h, matchScore, modal, toast, pluralize } from '../util.js';
+import { pageHead } from './frame.js';
 import * as store from '../store.js';
 import { itemStats, relativeDays } from '../insights.js';
 import { departmentHint } from './ai-hints.js';
@@ -41,17 +42,7 @@ export function renderBrowse(ctx) {
   return h(
     'div',
     {},
-    h(
-      'div',
-      { class: 'page-head' },
-      h('p', { class: 'eyebrow' }, 'Catalog'),
-      h('h2', {}, 'Everything you buy'),
-      h(
-        'p',
-        {},
-        `${pluralize(items.length, 'item')} carried over from the Notes list. Tap to put something on this week's list, or edit where it lives in the store.`,
-      ),
-    ),
+    pageHead(ctx, 'Items', pluralize(items.length, 'item')),
 
     h(
       'div',
@@ -183,7 +174,7 @@ function renderGroups(ctx, items, depts, stats, onList) {
       label = dept.name;
       tag = dept.aisle;
     } else {
-      key = `${item.section} — ${item.sub}`;
+      key = `${item.section} · ${item.sub}`;
       label = item.sub;
       tag = null;
     }
@@ -307,7 +298,7 @@ function openEditor(ctx, item, prefillName = '') {
     'select',
     { id: 'edit-dept' },
     depts.map((d) =>
-      h('option', { value: d.id, selected: d.id === (item?.dept ?? 'other') }, `${d.name} — ${d.aisle}`),
+      h('option', { value: d.id, selected: d.id === (item?.dept ?? 'other') }, `${d.name} · ${d.aisle}`),
     ),
   );
   const noteInput = h('input', { type: 'text', id: 'edit-note', value: item?.note ?? '' });
@@ -367,7 +358,7 @@ function openEditor(ctx, item, prefillName = '') {
         'div',
         { class: 'field' },
         h('label', { for: 'edit-note' }, 'Note'),
-        h('p', { class: 'hint' }, 'Brand, size, or what it is for — e.g. “2 bunches”.'),
+        h('p', { class: 'hint' }, 'Brand, size or what it’s for, like “2 bunches”.'),
         noteInput,
       ),
       h('div', { class: 'field' }, h('label', { for: 'edit-person' }, 'For'), personSelect),

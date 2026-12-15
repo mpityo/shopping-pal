@@ -49,7 +49,7 @@ export async function extractText(file, onStatus = () => {}) {
       ocr,
       onProgress: (_, message) => onStatus(message),
     });
-    if (scanned) toast('That PDF was a scan, so it was read as an image — check the lines');
+    if (scanned) toast('That PDF was a scan, so it was read as an image. Check the lines');
     return text;
   }
 
@@ -64,7 +64,7 @@ export function openImporter(ctx, { initialFile = null, initialText = '' } = {})
     id: 'receipt-text',
     rows: 10,
     placeholder:
-      'Paste the receipt text here.\n\nPublix and Walmart both email receipts, and both apps show them — copy the whole thing, including the totals.',
+      'Paste the receipt text here.\n\nPublix and Walmart both email receipts, and both apps show them. Copy the whole thing, including the totals.',
     style: { fontFamily: 'var(--mono)', fontSize: '0.8rem' },
   });
 
@@ -91,7 +91,7 @@ export function openImporter(ctx, { initialFile = null, initialText = '' } = {})
         return;
       }
       textarea.value = text;
-      toast('Receipt read — check the text, then continue');
+      toast('Receipt read. Check the text, then continue');
     } catch (err) {
       status.textContent = '';
       error.textContent = err.message;
@@ -119,7 +119,7 @@ export function openImporter(ctx, { initialFile = null, initialText = '' } = {})
         h(
           'p',
           { class: 'hint' },
-          'Emailed receipts are usually PDFs, and their text is read directly — as accurate as pasting. Photos of thermal paper need correcting more often. On Android you can share a receipt straight into this app from the share menu.',
+          'Emailed receipts are usually PDFs, and their text is read directly, so they’re as accurate as pasting. Photos of thermal paper need correcting more often. On Android you can share a receipt straight into this app from the share menu.',
         ),
         fileInput,
       ),
@@ -245,7 +245,7 @@ function openReview(ctx, parsed) {
             {},
             `${pluralize(counts.enrich, 'line')} ${counts.enrich === 1 ? 'matches' : 'match'} what you checked off`,
           ),
-          'Those already count as bought — the receipt is filling in what they cost, not adding them again.',
+          'Those already count as bought. The receipt is filling in what they cost, not adding them again.',
         ),
       );
     }
@@ -276,7 +276,7 @@ function openReview(ctx, parsed) {
           `${uncovered
             .slice(0, 8)
             .map((l) => l.name)
-            .join(', ')}${uncovered.length > 8 ? '…' : ''} — left as they are. If it was a two-shop trip, share the other receipt too.`,
+            .join(', ')}${uncovered.length > 8 ? '…' : ''}. Left as they are. If it was a two-shop trip, share the other receipt too.`,
         ),
       );
     }
@@ -291,14 +291,14 @@ function openReview(ctx, parsed) {
 
   function noteFor(row) {
     if (row.status === 'duplicate') return 'already recorded with a price';
-    if (row.status === 'enrich') return 'you checked this off — adding the price';
+    if (row.status === 'enrich') return 'you checked this off, adding the price';
     if (row.confidence === 'created') return 'new catalog item';
     if (row.confidence === 'alias') return 'learned previously';
     if (row.confidence === 'high') return 'matched';
-    if (row.confidence === 'ai-high') return 'read by Claude — worth a glance';
-    if (row.confidence === 'ai-low') return 'Claude’s best guess — please check';
-    if (row.confidence === 'low') return 'unsure — please check';
-    return 'no match — pick one';
+    if (row.confidence === 'ai-high') return 'best guess, worth a glance';
+    if (row.confidence === 'ai-low') return 'best guess, please check';
+    if (row.confidence === 'low') return 'unsure, please check';
+    return 'no match, pick one';
   }
 
   /** Rows the fuzzy matcher could not place, and so worth spending a call on. */
@@ -323,7 +323,7 @@ function openReview(ctx, parsed) {
       h(
         'div',
         { class: 'notice' },
-        h('strong', {}, `Reading ${pluralize(pending.length, 'unmatched line')} with Claude…`),
+        h('strong', {}, `Reading ${pluralize(pending.length, 'unmatched line')}…`),
         'Only the line text and your catalog names are sent. Prices, totals and the receipt itself stay here.',
       ),
     );
@@ -352,14 +352,14 @@ function openReview(ctx, parsed) {
               h(
                 'strong',
                 {},
-                `Claude matched ${applied} of ${pluralize(pending.length, 'unmatched line')}`,
+                `Matched ${applied} of ${pluralize(pending.length, 'unmatched line')}`,
               ),
-              'Highlighted below. Check them before importing — a wrong match quietly skews every trend, and the ones you keep are remembered for next time.',
+              'Highlighted below. Check them before importing. A wrong match quietly skews every trend, and the ones you keep are remembered for next time.',
             )
           : h(
               'div',
               { class: 'notice' },
-              h('strong', {}, 'Claude could not place those lines either'),
+              h('strong', {}, 'Those lines couldn’t be placed either'),
               'Pick them by hand below, or leave them out. Whatever you pick is remembered.',
             ),
       );
@@ -370,8 +370,8 @@ function openReview(ctx, parsed) {
         h(
           'div',
           { class: 'notice notice--warn' },
-          h('strong', {}, 'Claude could not be reached'),
-          `${err.message} Match the remaining lines by hand — nothing else is affected.`,
+          h('strong', {}, 'Couldn’t reach the assistant'),
+          `${err.message} Match the remaining lines by hand. Nothing else is affected.`,
         ),
       );
     }
@@ -446,7 +446,7 @@ function openReview(ctx, parsed) {
     const deptSelect = h(
       'select',
       { id: 'new-item-dept' },
-      store.departments().map((d) => h('option', { value: d.id }, `${d.name} — ${d.aisle}`)),
+      store.departments().map((d) => h('option', { value: d.id }, `${d.name} · ${d.aisle}`)),
     );
     const noteInput = h('input', { type: 'text', id: 'new-item-note', placeholder: 'Brand, size…' });
     const personSelect = h(
@@ -574,7 +574,7 @@ function openReview(ctx, parsed) {
             ` = ${formatMoney(parsed.itemsCents - parsed.discountCents + parsed.taxCents)}` +
             (parsed.reconciles
               ? '.'
-              : `, but the receipt says ${formatMoney(parsed.totalCents)}. Something was probably misread — worth checking the lines below.`),
+              : `, but the receipt says ${formatMoney(parsed.totalCents)}. Something was probably misread, so check the lines below.`),
         );
 
   const dialog = modal(
@@ -602,7 +602,7 @@ function openReview(ctx, parsed) {
       h(
         'p',
         { class: 'hint' },
-        'Importing a second receipt with the same date merges into that trip — the Publix run and the Walmart run count as one outing.',
+        'Importing a second receipt with the same date merges into that trip. The Publix run and the Walmart run count as one outing.',
       ),
       h(
         'div',
@@ -746,7 +746,7 @@ export function aliasManager(ctx) {
               ),
           ),
         )
-      : h('p', {}, 'Nothing learned yet. Import a receipt and correct any wrong matches — those corrections land here.'),
+      : h('p', {}, 'Nothing learned yet. Import a receipt and correct any wrong matches. Those corrections land here.'),
     { wide: true },
   );
 }

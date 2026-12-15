@@ -1,7 +1,7 @@
 import { h, clear, toast } from './util.js';
 import * as store from './store.js';
 import * as sync from './sync.js';
-import { loadDeals, matchDealsToCatalog, isStale } from './deals-data.js';
+import { loadDeals } from './deals-data.js';
 import { renderList } from './views/list.js';
 import { renderBrowse } from './views/browse.js';
 import { renderDeals } from './views/deals.js';
@@ -9,13 +9,24 @@ import { renderTrends } from './views/trends.js';
 import { renderSettings } from './views/settings.js';
 import { openImporter } from './views/receipts.js';
 
+// Route ids are unchanged from Shopping Pal so saved links and invites work.
 const ROUTES = [
-  { id: 'list', label: 'This week', render: renderList },
-  { id: 'browse', label: 'Catalog', render: renderBrowse },
-  { id: 'deals', label: 'BOGOs', render: renderDeals },
-  { id: 'trends', label: 'Trends', render: renderTrends },
-  { id: 'settings', label: 'Setup', render: renderSettings },
+  { id: 'list', label: 'List', icon: 'list', render: renderList },
+  { id: 'browse', label: 'Items', icon: 'items', render: renderBrowse },
+  { id: 'deals', label: 'Deals', icon: 'deals', render: renderDeals },
+  { id: 'trends', label: 'Trends', icon: 'trends', render: renderTrends },
+  { id: 'settings', label: 'Settings', render: renderSettings, sheet: true },
 ];
+
+const ICONS = {
+  list: '<svg viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="5" r="2.2" fill="currentColor" stroke="none"/><circle cx="5" cy="11" r="2.2" fill="currentColor" stroke="none"/><circle cx="5" cy="17" r="2.2" fill="currentColor" stroke="none"/><path d="M10 5h11M10 11h11M10 17h11"/></svg>',
+  items: '<svg viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l5 5"/></svg>',
+  deals: '<svg viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11V3h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.6" fill="currentColor"/></svg>',
+  trends: '<svg viewBox="0 0 24 22" fill="currentColor"><rect x="3" y="11" width="4.5" height="9" rx="1.4"/><rect x="9.8" y="4" width="4.5" height="16" rx="1.4"/><rect x="16.5" y="8" width="4.5" height="12" rx="1.4"/></svg>',
+};
+
+/** The tab Settings was opened from, so Done goes back there. */
+let lastTab = 'list';
 
 const ctx = {
   route: 'list',
@@ -27,12 +38,24 @@ const ctx = {
   rerender(opts) {
     render(opts);
   },
+  /** Settings is its own history entry, so Android's back closes it too. */
+  openSettings() {
+    location.hash = '#/settings';
+  },
+  closeSettings() {
+    if (history.state?.fromTab) history.back();
+    else ctx.go(lastTab);
+  },
+  initial() {
+    const first = store.people()[0];
+    const name = first ? store.personName(first.id) : '';
+    return name && !/^Person \d+$/.test(name) ? name.trim()[0].toUpperCase() : '';
+  },
 };
 
 const app = document.getElementById('app');
 const navHost = document.getElementById('nav');
-const statusHost = document.getElementById('list-status');
-const syncHost = document.getElementById('sync-status');
+const syncHost = document.getElementById('status-banner');
 
 function currentRoute() {
   const match = /^#\/(\w+)/.exec(location.hash);
@@ -46,8 +69,9 @@ function render(opts = {}) {
   ctx.route = currentRoute();
   const route = ROUTES.find((r) => r.id === ctx.route);
 
+  if (!route.sheet) lastTab = route.id;
+  document.body.classList.toggle('in-sheet', Boolean(route.sheet));
   renderNav();
-  renderStatus();
   renderSyncStatus();
   renderSaveBanner();
 
@@ -72,109 +96,55 @@ function render(opts = {}) {
     }
   }
 
-  document.title = `${route.label} · Shopping Pal`;
+  document.title = route.id === 'list' ? 'Cartload' : `${route.label} · Cartload`;
 }
 
 function renderNav() {
-  const state = store.getState();
   const listCount = store.listCount();
-  const dealMatches = matchDealsToCatalog(ctx.deals, store.items(), state.manualDeals).length;
-
   clear(navHost).append(
-    ...ROUTES.map((route) => {
+    ...ROUTES.filter((route) => !route.sheet).map((route) => {
+      const icon = h('span', { class: 'tab__icon', 'aria-hidden': 'true' });
+      icon.innerHTML = ICONS[route.icon];
       const badge =
-        route.id === 'list' && listCount
-          ? h('span', { class: 'nav__count' }, String(listCount))
-          : route.id === 'deals' && dealMatches
-            ? h('span', { class: 'nav__count nav__count--deal' }, String(dealMatches))
-            : null;
-
+        route.id === 'list' && listCount ? h('span', { class: 'tab__count' }, String(listCount)) : null;
       return h(
         'button',
         {
-          class: 'nav__link',
+          class: 'tab',
           type: 'button',
           'aria-current': ctx.route === route.id ? 'page' : null,
           onClick: () => ctx.go(route.id),
         },
-        route.label,
+        icon,
+        h('span', { class: 'tab__label' }, route.label),
         badge,
       );
     }),
   );
 }
 
-function renderStatus() {
-  const total = store.listCount();
-  const done = store.checkedCount();
-  const pct = total ? Math.round((done / total) * 100) : 0;
-
-  clear(statusHost);
-  if (!total) {
-    statusHost.append(
-      h('div', { class: 'progress__label' }, h('span', {}, 'Nothing on the list yet')),
-    );
-    return;
-  }
-  statusHost.append(
-    h(
-      'div',
-      { class: 'progress__label' },
-      h('span', {}, 'Picked up'),
-      h('strong', {}, `${done} / ${total}`),
-    ),
-    h(
-      'div',
-      {
-        class: 'progress__track',
-        role: 'progressbar',
-        'aria-valuenow': String(pct),
-        'aria-valuemin': '0',
-        'aria-valuemax': '100',
-        'aria-label': 'Shopping progress',
-      },
-      h('div', { class: 'progress__fill', style: { width: `${pct}%` } }),
-    ),
-  );
-}
-
+/**
+ * Sync status shows only when something needs attention. A list that is in
+ * sync (or not shared at all) needs no banner.
+ */
 function renderSyncStatus() {
   if (!syncHost) return;
   const status = sync.getStatus();
   clear(syncHost);
-  const shared = status.state !== 'off';
-  const utility = document.getElementById('utility-text');
-  if (utility) {
-    utility.textContent = shared
-      ? 'Household grocery list — shared with your household'
-      : 'Household grocery list — saved on this device';
-  }
-  const footer = document.getElementById('footer-storage');
-  if (footer) {
-    footer.textContent = shared
-      ? 'The list is shared, encrypted, with everyone who has the invite link.'
-      : 'Everything is stored in this browser — export a backup from Setup to move it to another phone.';
-  }
-  if (!shared) return;
-
   const labels = {
-    locked: 'Shared list — needs the invite link',
-    syncing: 'Syncing…',
-    ok: status.live ? 'Shared list — live' : 'Shared list in sync',
-    readonly: 'Shared list — read-only',
-    offline: 'Shared list — offline, changes saved here',
-    error: 'Shared list — sync problem',
+    locked: 'This phone needs the invite link to open the shared list.',
+    readonly: 'The shared list is read-only on this phone.',
+    offline: 'Offline. Changes are saved here and sent when you’re back online.',
+    error: 'The shared list couldn’t sync.',
   };
-
+  const text = labels[status.state];
+  syncHost.hidden = !text || ctx.route === 'settings';
+  if (!text) return;
   syncHost.append(
     h(
       'button',
-      {
-        type: 'button',
-        title: status.message || '',
-        onClick: () => ctx.go('settings'),
-      },
-      labels[status.state] ?? '',
+      { class: 'status-pill', type: 'button', title: status.message || '', onClick: () => ctx.openSettings() },
+      text,
     ),
   );
 }
@@ -195,12 +165,12 @@ function renderSaveBanner() {
     h(
       'div',
       { class: 'notice notice--warn', role: 'alert' },
-      h('strong', {}, 'Could not save to this phone'),
+      h('strong', {}, 'Couldn’t save to this phone'),
       'Its storage may be full. Changes are kept until this page closes. Export a backup now so nothing is lost.',
       h(
         'div',
         { class: 'btn-row' },
-        h('button', { class: 'btn btn--primary', type: 'button', onClick: () => ctx.go('settings') }, 'Go to backups'),
+        h('button', { class: 'btn btn--primary', type: 'button', onClick: () => ctx.openSettings() }, 'Go to Backups'),
         h(
           'button',
           {
@@ -211,7 +181,7 @@ function renderSaveBanner() {
               renderSaveBanner();
             },
           },
-          'Try again',
+          'Try Again',
         ),
       ),
     ),
@@ -263,11 +233,11 @@ function consumeSharedList() {
     const { applied, total } = store.decodeAndApplyList(payload);
     toast(
       applied === total
-        ? `Shared list loaded — ${applied} items`
+        ? `Shared list loaded: ${applied} items`
         : `Loaded ${applied} of ${total} items (${total - applied} are not in this catalog)`,
     );
   } catch {
-    toast('That shared link could not be read');
+    toast('That shared link couldn’t be read');
   }
 }
 
@@ -317,7 +287,12 @@ async function consumeSharedReceipt() {
 
 // ── Boot ─────────────────────────────────────────────────────────────────
 
-window.addEventListener('hashchange', () => {
+window.addEventListener('hashchange', (event) => {
+  // Remember that Settings was opened from inside the app, so Done can go
+  // back one step instead of adding another history entry.
+  if (/#\/settings/.test(location.hash) && !/#\/settings/.test(new URL(event.oldURL).hash)) {
+    history.replaceState({ fromTab: true }, '');
+  }
   if (consumeInviteKey()) openShared();
   consumeSharedList();
   consumeSharedReceipt();
@@ -394,27 +369,15 @@ openShared().then((opened) => {
   if (sync.needsUnlock()) {
     toast('The shared list needs its invite link on this device', {
       action: 'Open',
-      onAction: () => ctx.go('settings'),
+      onAction: () => ctx.openSettings(),
     });
   }
 });
 
+// The List shows a deals row; the toast that used to cover the page is gone.
 loadDeals().then((feed) => {
   ctx.deals = feed;
   render();
-  if (feed.status === 'ok' && !isStale(feed)) {
-    const matches = matchDealsToCatalog(feed, store.items(), store.getState().manualDeals);
-    const seen = store.getState().prefs.lastSeenDeals;
-    if (matches.length && seen !== feed.updated && ctx.route !== 'deals') {
-      toast(`${matches.length} of your regulars are BOGO this week`, {
-        action: 'See them',
-        onAction: () => {
-          store.setPref('lastSeenDeals', feed.updated);
-          ctx.go('deals');
-        },
-      });
-    }
-  }
 });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
@@ -444,7 +407,7 @@ function watchForUpdates(registration) {
     location.reload();
   });
   const offer = (worker) => {
-    toast('A new version of Shopping Pal is ready', {
+    toast('A new version of Cartload is ready', {
       action: 'Reload',
       onAction: () => worker.postMessage('skip-waiting'),
     });

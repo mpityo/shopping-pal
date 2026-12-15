@@ -37,6 +37,7 @@ const SHELL = [
   'assets/js/ai.js',
   'assets/js/data/catalog.js',
   'assets/js/data/departments.js',
+  'assets/js/views/frame.js',
   'assets/js/views/list.js',
   'assets/js/views/browse.js',
   'assets/js/views/deals.js',

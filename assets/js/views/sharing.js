@@ -80,7 +80,7 @@ function notConnected(ctx) {
       'div',
       { class: 'notice' },
       h('strong', {}, 'How it is protected'),
-      'The app generates a random 256-bit key — nothing you have to invent or remember. It rides in the link’s fragment, which browsers never send to a server. The repo is public, so anyone can download the encrypted file, but there is no guessing their way into it.',
+      'The app generates a random 256-bit key, so there’s nothing to invent or remember. It rides in the link’s fragment, which browsers never send to a server. The repo is public, so anyone can download the encrypted file, but there is no guessing their way into it.',
     ),
     owner && repo
       ? h('p', { class: 'dept-note' }, `Detected repo: ${owner}/${repo}`)
@@ -147,7 +147,7 @@ function connected(ctx, cfg, status) {
           'div',
           { class: 'notice' },
           h('strong', {}, 'The invite link grants editing'),
-          'The access token is stored inside the encrypted file, so anyone holding the link can edit the list. Treat it like a house key — and rotate it below if it ever goes astray.',
+          'The access token is stored inside the encrypted file, so anyone holding the link can edit the list. Treat it like a house key, and rotate it below if it ever goes astray.',
         )
       : null,
     h(
@@ -172,7 +172,7 @@ function connected(ctx, cfg, status) {
           class: 'btn btn--ghost',
           onClick: async () => {
             const ok = await sync.push();
-            toast(ok ? 'Saved to the shared list' : 'Could not save — see the message above');
+            toast(ok ? 'Saved to the shared list' : 'Couldn’t save. See the message above.');
             ctx.rerender();
           },
         },
@@ -228,13 +228,13 @@ function showLink(ctx, { title = 'Invite link', intro = null } = {}) {
       h(
         'p',
         {},
-        'Send this to everyone in the house. Opening it puts the list on their phone — they can then use Add to Home Screen and it keeps working.',
+        'Send this to everyone in the house. Opening it puts the list on their phone. They can then use Add to Home Screen and it keeps working.',
       ),
       h(
         'div',
         { class: 'notice notice--warn' },
         h('strong', {}, 'This link is the key'),
-        'Anyone who gets hold of it can read and edit the list. Send it through something private — a message to the household, AirDrop, a password manager — not a public channel. Rotate the key if it leaks.',
+        'Anyone who gets hold of it can read and edit the list. Send it privately, like a message to the household, AirDrop or a password manager, not a public channel. Rotate the key if it leaks.',
       ),
       h('div', { class: 'field' }, field),
       h(
@@ -248,7 +248,7 @@ function showLink(ctx, { title = 'Invite link', intro = null } = {}) {
             onClick: async () => {
               try {
                 if (navigator.share) {
-                  await navigator.share({ title: 'Shopping Pal', url: link });
+                  await navigator.share({ title: 'Cartload', url: link });
                 } else {
                   await navigator.clipboard.writeText(link);
                   toast('Invite link copied');
@@ -278,7 +278,7 @@ function rotateDialog(ctx) {
       h(
         'p',
         {},
-        'This re-encrypts the shared list under a brand new key. Every existing invite link stops working immediately, including on your own other devices — you will need to send the new link to everyone again.',
+        'This re-encrypts the shared list under a brand new key. Every existing invite link stops working immediately, including on your own other devices. You will need to send the new link to everyone again.',
       ),
       h('p', { class: 'hint' }, 'Nothing on the list is lost; outstanding changes are merged in first.'),
       h(
@@ -360,7 +360,7 @@ function tokenHelp() {
     { class: 'hint' },
     'Create one at GitHub → Settings → Developer settings → Fine-grained tokens. Give it access to this repository only, with ',
     h('strong', {}, 'Contents: Read and write'),
-    ' — nothing else. Set an expiry you are willing to renew.',
+    '. Nothing else. Set an expiry you are willing to renew.',
   );
 }
 
@@ -411,7 +411,7 @@ function createDialog(ctx) {
       h(
         'p',
         { class: 'hint' },
-        'The app generates the encryption key for you — there is nothing to choose or remember. You will get an invite link to send to the household.',
+        'The app generates the encryption key for you. There is nothing to choose or remember. You will get an invite link to send to the household.',
       ),
       h('div', { class: 'field' }, h('label', { for: 'vault-token' }, 'GitHub access token'), tokenHelp(), tokenInput),
       h(
@@ -430,7 +430,7 @@ function createDialog(ctx) {
         h(
           'p',
           { class: 'hint' },
-          'On: everyone just needs the link. Off: the link gives read access, and each person adds their own token to edit — worth it if you would rather one person’s lost phone not carry write access for everybody.',
+          'On: everyone just needs the link. Off: the link gives read access, and each person adds their own token to edit. Worth it if you would rather one person’s lost phone not carry write access for everybody.',
         ),
       ),
       repo.node,

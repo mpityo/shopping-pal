@@ -47,7 +47,7 @@ export function departmentHint(deptSelect) {
     const controller = new AbortController();
     inFlight = controller;
 
-    hint.textContent = 'Asking Claude where this goes…';
+    hint.textContent = 'Finding the aisle…';
     try {
       const deptId = await ai.suggestDepartment(name, store.departments(), {
         signal: controller.signal,
@@ -59,7 +59,7 @@ export function departmentHint(deptSelect) {
       }
       deptSelect.value = deptId;
       const dept = store.departments().find((d) => d.id === deptId);
-      hint.textContent = `Claude put this in ${dept?.name ?? deptId}. Change it if that is not where your store keeps it.`;
+      hint.textContent = `Guessed: ${dept?.name ?? deptId}. Change it if your store keeps it elsewhere.`;
     } catch (err) {
       if (err?.name === 'AbortError') return;
       // A failed guess is not worth a warning: the dropdown already works.

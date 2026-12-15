@@ -1,4 +1,5 @@
 import { h, toast, modal, pluralize, localDate } from '../util.js';
+import { pageHead } from './frame.js';
 import * as store from '../store.js';
 import * as sync from '../sync.js';
 import { CATALOG } from '../data/catalog.js';
@@ -14,13 +15,7 @@ export function renderSettings(ctx) {
   return h(
     'div',
     {},
-    h(
-      'div',
-      { class: 'page-head' },
-      h('p', { class: 'eyebrow' }, 'Setup'),
-      h('h2', {}, 'Household, store layout & data'),
-      h('p', {}, 'Who the list is for, how your store is laid out, and where the data lives.'),
-    ),
+    pageHead(ctx, 'Settings', '', { done: true }),
 
     householdCard(ctx, state),
     sharingCard(ctx),
@@ -157,7 +152,7 @@ function assistCard(ctx, state) {
     }
     if (!ai.looksLikeKey(value)) {
       status.textContent =
-        'That does not look like an Anthropic key — they start with sk-ant-. (A GitHub token goes in the Shared list card above.)';
+        'That does not look like an Anthropic key. They start with sk-ant-. (A GitHub token goes in the Shared list card above.)';
       return;
     }
     const previous = ai.getKey();
@@ -167,7 +162,7 @@ function assistCard(ctx, state) {
       await ai.testKey();
       keyInput.value = '';
       status.textContent = '';
-      toast('Claude connected on this device');
+      toast('Assistant connected on this phone');
       ctx.rerender();
     } catch (err) {
       ai.setKey(previous);
@@ -184,7 +179,7 @@ function assistCard(ctx, state) {
     h(
       'div',
       { class: 'card__head' },
-      h('h3', {}, 'Claude'),
+      h('h3', {}, 'Assistant'),
       h('span', { class: 'spacer' }),
       h('span', { class: 'dept-note' }, configured ? 'On, this device' : 'Not set up'),
     ),
@@ -194,20 +189,20 @@ function assistCard(ctx, state) {
       h(
         'p',
         { class: 'dept-note', style: { marginBottom: '0.75rem' } },
-        'Three jobs, all of them things arithmetic cannot do: reading receipt abbreviations like “GV SHRD MOZZ”, guessing the aisle for an item the catalog has never seen, and writing the short read on the Trends tab. Every number the app shows is still calculated by the app — Claude is never asked to count, because it would be worse at it.',
+        'Three jobs, all of them things arithmetic cannot do: reading receipt abbreviations like “GV SHRD MOZZ”, guessing the aisle for an item the catalog has never seen, and writing the short read on the Trends tab. Every number the app shows is still calculated by the app: Claude is never asked to count, because it would be worse at it.',
       ),
       configured
         ? h(
             'div',
             { class: 'notice' },
             h('strong', {}, 'A key is saved in this browser'),
-            'It is stored on its own, outside the app data — so it is never written to the shared list and never included in an exported backup. Every other phone in the house needs its own.',
+            'It is stored on its own, outside the app data, so it is never written to the shared list and never included in an exported backup. Every other phone in the house needs its own.',
           )
         : h(
             'div',
             { class: 'notice' },
             h('strong', {}, 'Optional, and off until you add a key'),
-            'Without one the app works exactly as it does now: the fuzzy matcher still matches receipts, new items still default to a department, and the Trends numbers are unchanged. Get a key from console.anthropic.com — it is billed to your account, not through this app.',
+            'Without one the app works exactly as it does now: the fuzzy matcher still matches receipts, new items still default to a department, and the Trends numbers are unchanged. Get a key from console.anthropic.com. It is billed to your account, not through this app.',
           ),
       h(
         'div',
@@ -226,9 +221,9 @@ function assistCard(ctx, state) {
             {
               class: 'btn btn--danger',
               onClick: () => {
-                if (confirm('Remove the Claude key from this browser? Everything else keeps working.')) {
+                if (confirm('Remove the assistant key from this phone? Everything else keeps working.')) {
                   ai.clearKey();
-                  toast('Claude key removed');
+                  toast('Assistant key removed');
                   ctx.rerender();
                 }
               },
@@ -264,7 +259,7 @@ function assistCard(ctx, state) {
           'p',
           { class: 'dept-note' },
           used.calls
-            ? `${pluralize(used.calls, 'request')} since ${used.since ?? 'setup'} · ${used.inputTokens.toLocaleString()} in, ${used.outputTokens.toLocaleString()} out · roughly ${formatMoney(spent)} at list prices. That is this app's own tally and an estimate — your console has the real figure.`
+            ? `${pluralize(used.calls, 'request')} since ${used.since ?? 'setup'} · ${used.inputTokens.toLocaleString()} in, ${used.outputTokens.toLocaleString()} out · roughly ${formatMoney(spent)} at list prices. That is this app's own tally and an estimate. Your console has the real figure.`
             : 'Nothing spent yet.',
         ),
         used.calls
@@ -349,7 +344,7 @@ function aisleEditor(ctx, depts) {
       h(
         'p',
         { class: 'dept-note', style: { marginBottom: '0.75rem' } },
-        'The order below is the order the list is grouped in while you shop. Walmart publishes no per-store aisle data, so this starts from a typical Neighborhood Market layout — walk your store once and correct the aisle numbers here.',
+        'The order below is the order the list is grouped in while you shop. Walmart publishes no per-store aisle data, so this starts from a typical Neighborhood Market layout. Walk your store once and correct the aisle numbers here.',
       ),
     ),
     h(
@@ -434,7 +429,7 @@ function dataCard(ctx, state) {
         h('strong', {}, shared ? 'Saved on this phone and in the shared list' : 'Everything lives in this browser'),
         shared
           ? `${pluralize(itemCount, 'catalog item')}, ${pluralize(Object.keys(state.list).length, 'item')} on the list and ${pluralize(tripCount, 'recorded trip')} are kept on this phone and, encrypted, in the shared list. Export now and then as a backup.`
-          : `${pluralize(itemCount, 'catalog item')}, ${pluralize(Object.keys(state.list).length, 'item')} on the list and ${pluralize(tripCount, 'recorded trip')} are stored in this browser's local storage. Nothing is uploaded anywhere. To use the same history on another phone, export here and import there — and export now and then as a backup.`,
+          : `${pluralize(itemCount, 'catalog item')}, ${pluralize(Object.keys(state.list).length, 'item')} on the list and ${pluralize(tripCount, 'recorded trip')} are stored in this browser's local storage. Nothing is uploaded anywhere. To use the same history on another phone, export here and import there. And export now and then as a backup.`,
       ),
       h(
         'div',
@@ -468,7 +463,7 @@ function downloadBackup() {
   const url = URL.createObjectURL(blob);
   const a = h('a', {
     href: url,
-    download: `shopping-pal-${localDate()}.json`,
+    download: `cartload-backup-${localDate()}.json`,
   });
   document.body.append(a);
   a.click();
@@ -539,13 +534,13 @@ function importBackup(ctx) {
           'div',
           { style: { display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '0.35rem' } },
           mergeRadio,
-          h('label', { for: 'mode-merge', style: { margin: 0, fontWeight: '400' } }, 'Merge — keep what is here and add anything new'),
+          h('label', { for: 'mode-merge', style: { margin: 0, fontWeight: '400' } }, 'Merge: keep what’s here and add anything new'),
         ),
         h(
           'div',
           { style: { display: 'flex', gap: '0.5rem', alignItems: 'center' } },
           replaceRadio,
-          h('label', { for: 'mode-replace', style: { margin: 0, fontWeight: '400' } }, 'Replace — wipe this browser and use the file'),
+          h('label', { for: 'mode-replace', style: { margin: 0, fontWeight: '400' } }, 'Replace: wipe this phone and use the file'),
         ),
       ),
       h(
@@ -620,11 +615,11 @@ function aboutCard() {
         ),
         about(
           'Trends',
-          'Computed entirely from the trips you finish in the app. No trips, no numbers — nothing here is estimated or filled in for you.',
+          'Computed entirely from the trips you finish in the app. No trips, no numbers. Nothing here is estimated or filled in for you.',
         ),
         about(
           'Claude',
-          'Off unless a key is added above, and even then only three things: reading receipt abbreviations, guessing an aisle for an unfamiliar item, and writing the short read on Trends. It is never asked to calculate anything — every figure in the app comes from the trips you recorded. Receipt files, photos, prices and totals never leave this device; only item names and your catalog names are sent.',
+          'Off unless a key is added above, and even then only three things: reading receipt abbreviations, guessing an aisle for an unfamiliar item, and writing the short read on Trends. It is never asked to calculate anything. Every figure in the app comes from the trips you recorded. Receipt files, photos, prices and totals never leave this device; only item names and your catalog names are sent.',
         ),
         about(
           'The shared list',

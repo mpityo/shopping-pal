@@ -1,4 +1,5 @@
 import { h, toast, matchScore, modal } from '../util.js';
+import { pageHead } from './frame.js';
 import * as store from '../store.js';
 import { dueItems, relativeDays } from '../insights.js';
 import { matchDealsToCatalog } from '../deals-data.js';
@@ -24,19 +25,7 @@ export function renderList(ctx) {
   return h(
     'div',
     {},
-    h(
-      'div',
-      { class: 'page-head' },
-      h('p', { class: 'eyebrow' }, 'This week'),
-      h('h2', {}, 'Shopping list'),
-      h(
-        'p',
-        {},
-        entries.length
-          ? `${entries.length} item${entries.length === 1 ? '' : 's'} on the list, ordered by the route through the store.`
-          : 'Nothing on the list yet. Search below or open the Catalog to add your regulars.',
-      ),
-    ),
+    pageHead(ctx, 'List', entries.length ? `${entries.length} item${entries.length === 1 ? '' : 's'}` : 'Nothing on the list yet'),
 
     quickAdd(ctx),
     suggestions(ctx, entries),
@@ -73,7 +62,7 @@ function quickAdd(ctx) {
   const input = h('input', {
     type: 'search',
     id: 'quick-add',
-    placeholder: 'Add an item — start typing…',
+    placeholder: 'Add an item',
     autocomplete: 'off',
     value: quickQuery,
     'aria-label': 'Add an item to the list',
@@ -208,7 +197,7 @@ function createNew(name, ctx) {
   const select = h(
     'select',
     { id: 'new-dept' },
-    depts.map((d) => h('option', { value: d.id }, `${d.name} — ${d.aisle}`)),
+    depts.map((d) => h('option', { value: d.id }, `${d.name} · ${d.aisle}`)),
   );
   const noteInput = h('input', { type: 'text', id: 'new-note', placeholder: 'e.g. 2 bunches' });
   const personSelect = h(
@@ -689,7 +678,7 @@ function finishTrip(ctx, checked, total) {
       h(
         'p',
         {},
-        'This history is what powers the trends — top items, how often you buy them, and what is due next.',
+        'This history powers the trends: top items, how often you buy them, and what is due next.',
       ),
       h(
         'div',
@@ -702,7 +691,7 @@ function finishTrip(ctx, checked, total) {
               const trip = store.finishTrip();
               dialog.close();
               if (trip) {
-                toast(`Trip recorded — ${trip.items.length} items`, {
+                toast(`Trip recorded: ${trip.items.length} items`, {
                   action: 'View trends',
                   onAction: () => ctx.go('trends'),
                 });

@@ -5,70 +5,76 @@
    very visible focus states. Built to be legible at arm's length in a store.
    ========================================================================= */
 
+/* Tokens shared with Pinload (greys, rubber black, radius, spacing, type),
+   with Cartload's own accent: the icon's tomato red. Deals are yellow shelf
+   tags, never the red accent, so "BOGO" never reads as an error. */
 :root {
   color-scheme: light dark;
 
-  --paper: #faf9f5;
+  --paper: #f2f2f7;
   --surface: #ffffff;
-  --surface-2: #f2f1ea;
-  --ink: #12171d;
-  --ink-2: #4a5563;
-  --ink-3: #5f6b7a; /* 4.5:1 on --surface; #6c7787 measured 4.01 */
-  --line: #d8d5c9;
-  --line-strong: #b4b0a1;
+  --surface-2: #e9e9ee;
+  --ink: #0f1211;
+  --ink-2: #545b57;
+  --ink-3: #606663;
+  --line: rgba(60, 60, 67, 0.16);
+  --line-strong: rgba(60, 60, 67, 0.29);
+  --fill: rgba(118, 118, 128, 0.12);
 
-  --brand: #12603d;
-  --brand-strong: #0d4a2f;
-  --brand-tint: #e4efe8;
-  --brand-ink: #0b3d27;
+  --brand: #c7391a;
+  --brand-strong: #a92f14;
+  --brand-tint: #fbe6df;
+  --brand-ink: #8a2306;
+  --on-brand: #ffffff;
 
-  --deal: #9a4400;
-  --deal-tint: #fdefe2;
-  --alert: #a5231b;
-  --alert-tint: #fbeae8;
-  --focus: #ffcf3d;
+  --deal: #111111;
+  --deal-tag: #ffe14d;
+  --deal-tint: #fff6bf;
+  --alert: #c70013;
+  --alert-tint: #fde7e9;
+  --focus: #0a84ff;
 
-  /* Always-dark surfaces (utility strip, toasts). These must NOT be derived
-     from --ink: that token inverts with the theme, which turned the top bar
-     white-on-white in dark mode. */
-  --bar-bg: #12171d;
-  --bar-fg: #e9ecef;
+  --rubber: #151817;
+  --rubber-2: #232826;
+  --rubber-ink: #f3f5f3;
+  --rubber-ink-2: rgba(222, 229, 225, 0.62);
 
-  --radius: 4px;
-  --gutter: 1.25rem;
-  --maxw: 1120px;
+  --glass: rgba(255, 255, 255, 0.74);
+  --radius: 12px;
+  --radius-lg: 20px;
+  --gutter: 1rem;
+  --maxw: 760px;
+  --tabbar-h: 62px;
 
-  --sans: "Public Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
-    Roboto, Helvetica, Arial, sans-serif;
-  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo,
-    Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  /* Numbers and aisle codes: rounded where the phone has it (as in Pinload). */
+  --mono: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #11151a;
-    --surface: #171c23;
-    --surface-2: #1f262f;
-    --ink: #f2f4f6;
-    --ink-2: #b6bfcb;
-    --ink-3: #8d97a5;
-    --line: #2d3640;
-    --line-strong: #3f4a57;
+    --paper: #000000;
+    --surface: #1c1c1e;
+    --surface-2: #2c2c2e;
+    --ink: #ffffff;
+    --ink-2: rgba(235, 235, 245, 0.72);
+    --ink-3: rgba(235, 235, 245, 0.55);
+    --line: rgba(84, 84, 88, 0.55);
+    --line-strong: rgba(120, 120, 128, 0.6);
+    --fill: rgba(118, 118, 128, 0.24);
 
-    --brand: #4fbd88;
-    --brand-strong: #6fd3a1;
-    --brand-tint: #14261e;
-    --brand-ink: #9fe5c2;
+    --brand: #ff7656;
+    --brand-strong: #ff9479;
+    --brand-tint: rgba(255, 118, 86, 0.16);
+    --brand-ink: #ffb19f;
+    --on-brand: #2a0a02;
 
-    --deal: #f0995a;
-    --deal-tint: #2a1c11;
-    --alert: #f28b82;
-    --alert-tint: #2a1614;
+    --deal: #111111;
+    --deal-tint: rgba(255, 225, 77, 0.14);
+    --alert: #ff6961;
+    --alert-tint: rgba(255, 105, 97, 0.16);
 
-    /* Slightly darker than the page so the bar still reads as a distinct
-       band, rather than inverting to a white slab. */
-    --bar-bg: #0a0d11;
-    --bar-fg: #e6eaef;
+    --glass: rgba(30, 30, 32, 0.72);
   }
 }
 
@@ -144,216 +150,6 @@ a {
   border: 0;
 }
 
-/* ── Utility strip ─────────────────────────────────────────────────────── */
-
-.utility {
-  background: var(--bar-bg);
-  color: var(--bar-fg);
-  font-size: 0.75rem;
-  letter-spacing: 0.02em;
-}
-
-.utility__inner {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 34px;
-  flex-wrap: wrap;
-}
-
-.utility__dot {
-  width: 8px;
-  height: 8px;
-  background: var(--focus);
-  flex: none;
-}
-
-.utility__spacer {
-  margin-left: auto;
-}
-
-.utility a,
-.utility button {
-  color: var(--bar-fg);
-  background: none;
-  border: 0;
-  font: inherit;
-  padding: 0.25rem 0;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* ── Masthead ──────────────────────────────────────────────────────────── */
-
-.masthead {
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-}
-
-.masthead__inner {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1.5rem;
-  padding-top: 1.5rem;
-  padding-bottom: 1.25rem;
-  flex-wrap: wrap;
-}
-
-.wordmark {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-}
-
-.wordmark__mark {
-  width: 40px;
-  height: 40px;
-  flex: none;
-  background: var(--brand);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  font-size: 1.05rem;
-  letter-spacing: -0.04em;
-}
-
-@media (prefers-color-scheme: dark) {
-  .wordmark__mark {
-    color: #0b1a13;
-  }
-}
-
-.wordmark__text h1 {
-  font-size: 1.4rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-
-.wordmark__text p {
-  margin: 0.1rem 0 0;
-  color: var(--ink-3);
-  font-size: 0.8rem;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.masthead__status {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-}
-
-.progress {
-  min-width: 190px;
-}
-
-.progress__label {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  font-size: 0.8rem;
-  color: var(--ink-2);
-  margin-bottom: 0.35rem;
-}
-
-.progress__label strong {
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-
-.progress__track {
-  height: 8px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-}
-
-.progress__fill {
-  height: 100%;
-  background: var(--brand);
-  transition: width 0.2s ease;
-}
-
-/* ── Navigation ────────────────────────────────────────────────────────── */
-
-.nav {
-  background: var(--surface);
-  border-bottom: 2px solid var(--line);
-  position: sticky;
-  top: 0;
-  z-index: 30;
-}
-
-.nav__inner {
-  display: flex;
-  gap: 0.25rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.nav__inner::-webkit-scrollbar {
-  display: none;
-}
-
-.nav__link {
-  appearance: none;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-weight: 600;
-  color: var(--ink-2);
-  padding: 0.85rem 0.9rem;
-  cursor: pointer;
-  white-space: nowrap;
-  border-bottom: 4px solid transparent;
-  margin-bottom: -2px;
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.nav__link:hover {
-  color: var(--ink);
-  background: var(--surface-2);
-}
-
-.nav__link[aria-current="page"] {
-  color: var(--ink);
-  border-bottom-color: var(--brand);
-}
-
-.nav__count {
-  font-family: var(--mono);
-  font-size: 0.7rem;
-  background: var(--brand);
-  color: #fff;
-  padding: 0.1rem 0.35rem;
-  font-weight: 700;
-}
-
-@media (prefers-color-scheme: dark) {
-  .nav__count {
-    color: #0b1a13;
-  }
-}
-
-.nav__count--deal {
-  background: var(--deal);
-  color: #fff;
-}
-
-@media (prefers-color-scheme: dark) {
-  /* Must come after the rule above: equal specificity, so source order wins.
-     The dark-mode accent is a light orange, on which white is unreadable. */
-  .nav__count--deal {
-    color: #2a1c11;
-  }
-}
-
-/* ── Page ──────────────────────────────────────────────────────────────── */
-
 main {
   padding: 1.75rem 0 5rem;
 }
@@ -376,8 +172,6 @@ main {
 
 .eyebrow {
   font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
   font-weight: 700;
   color: var(--brand);
   margin-bottom: 0.4rem;
@@ -506,18 +300,15 @@ main {
 }
 
 .card--accent {
-  border-left: 4px solid var(--brand);
 }
 
 .card--deal {
-  border-left: 4px solid var(--deal);
 }
 
 .aisle-tag {
   font-family: var(--mono);
   font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
   background: var(--ink);
   color: var(--paper);
   padding: 0.2rem 0.45rem;
@@ -585,7 +376,6 @@ main {
   content: "";
   width: 13px;
   height: 7px;
-  border-left: 3px solid #fff;
   border-bottom: 3px solid #fff;
   transform: rotate(-45deg) translate(1px, -2px);
 }
@@ -686,8 +476,6 @@ main {
 .badge {
   font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   padding: 0.15rem 0.4rem;
   border-radius: 2px;
   border: 1px solid currentColor;
@@ -833,8 +621,6 @@ textarea {
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 
 /* ── Disclosure ────────────────────────────────────────────────────────── */
@@ -872,8 +658,6 @@ textarea {
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 
 .disclosure__meta {
@@ -918,8 +702,6 @@ textarea {
   font-size: 0.78rem;
   color: var(--ink-3);
   margin-top: 0.35rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   font-weight: 600;
 }
 
@@ -1011,7 +793,7 @@ textarea {
 /* ── Empty states ──────────────────────────────────────────────────────── */
 
 .empty {
-  border: 2px dashed var(--line-strong);
+  border: 0;
   border-radius: var(--radius);
   padding: 2rem 1.5rem;
   text-align: center;
@@ -1033,7 +815,6 @@ textarea {
 
 .notice {
   border: 1px solid var(--line);
-  border-left: 4px solid var(--ink-3);
   background: var(--surface);
   padding: 0.85rem 1rem;
   border-radius: var(--radius);
@@ -1042,12 +823,10 @@ textarea {
 }
 
 .notice--deal {
-  border-left-color: var(--deal);
   background: var(--deal-tint);
 }
 
 .notice--warn {
-  border-left-color: var(--alert);
   background: var(--alert-tint);
 }
 
@@ -1221,8 +1000,8 @@ textarea {
 }
 
 .toast {
-  background: var(--bar-bg);
-  color: var(--bar-fg);
+  background: var(--rubber);
+  color: var(--rubber-ink);
   padding: 0.75rem 1rem;
   border-radius: var(--radius);
   display: flex;
@@ -1308,8 +1087,6 @@ td {
 
 th {
   font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--ink-3);
   border-bottom: 2px solid var(--line-strong);
 }
@@ -1325,17 +1102,7 @@ tbody tr:hover {
 
 /* ── Footer ────────────────────────────────────────────────────────────── */
 
-.site-footer {
-  border-top: 1px solid var(--line);
-  background: var(--surface);
-  padding: 1.5rem 0 2.5rem;
-  font-size: 0.82rem;
-  color: var(--ink-3);
-}
 
-.site-footer p {
-  max-width: 70ch;
-}
 
 /* ── Mobile ────────────────────────────────────────────────────────────── */
 
@@ -1392,6 +1159,7 @@ tbody tr:hover {
 @media print {
   .utility,
   .nav,
+  .tabbar,
   .actionbar,
   .row__actions,
   .site-footer,
@@ -1403,5 +1171,582 @@ tbody tr:hover {
   }
   .card {
     break-inside: avoid;
+  }
+}
+
+/* =========================================================================
+   Cartload frame (spec 05): large titles, Pinload's tab bar and sheets,
+   round checks, pill buttons, inset groups. Later rules here override the
+   older component rules above.
+   ========================================================================= */
+
+body {
+  background: var(--paper);
+  padding-bottom: calc(var(--tabbar-h) + 40px + env(safe-area-inset-bottom));
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: none;
+  border-radius: 8px;
+}
+
+::selection {
+  background: var(--brand-tint);
+  color: inherit;
+}
+
+a {
+  color: var(--brand);
+  text-decoration-thickness: 1px;
+}
+
+main {
+  padding: calc(env(safe-area-inset-top) + 0.75rem) 0 2rem;
+}
+
+/* Large title */
+.page-head {
+  max-width: none;
+  margin: 0 0 1rem;
+}
+
+.page-head__row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.page-head h2 {
+  font-size: 34px;
+  line-height: 41px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.page-head p {
+  color: var(--ink-2);
+  font-size: 15px;
+  margin: 0.1rem 0 0;
+}
+
+.head-btn {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  flex: none;
+  margin-bottom: 3px;
+}
+
+.head-btn--profile {
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 600;
+  font-size: 15px;
+  display: grid;
+  place-items: center;
+}
+
+.head-btn--done {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 18px;
+  background: var(--fill);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+/* Section labels inside cards: sentence case, quiet */
+.eyebrow {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-2);
+  margin-bottom: 0.4rem;
+}
+
+/* Status banners only when something needs attention */
+#status-banner {
+  padding-top: calc(env(safe-area-inset-top) + 0.5rem);
+}
+
+#status-banner + #save-banner,
+#status-banner + #save-banner + main {
+  padding-top: 0.5rem;
+}
+
+.status-pill {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--alert-tint);
+  color: var(--ink);
+}
+
+/* Buttons: capsules */
+.btn {
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--ink);
+  padding: 0.7rem 1.2rem;
+  min-height: 44px;
+  justify-content: center;
+}
+
+.btn:hover {
+  background: var(--surface-2);
+  border-color: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  .btn:hover {
+    background: var(--surface-2);
+  }
+}
+
+.btn--primary,
+.btn--primary:hover {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.btn--primary:hover {
+  background: var(--brand-strong);
+}
+
+@media (prefers-color-scheme: dark) {
+  .btn--primary {
+    color: var(--on-brand);
+  }
+}
+
+.btn--ghost {
+  background: var(--fill);
+  color: var(--brand);
+}
+
+.btn--danger {
+  background: var(--fill);
+  color: var(--alert);
+}
+
+.btn--sm {
+  min-height: 34px;
+  padding: 0.35rem 0.9rem;
+  font-size: 15px;
+}
+
+/* Cards are inset groups */
+.card {
+  border: 0;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin-bottom: 1.25rem;
+}
+
+.card__head {
+  background: transparent;
+  border-bottom: 0.5px solid var(--line);
+  padding: 0.9rem 1rem 0.7rem;
+}
+
+.card__head h3 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.aisle-tag {
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 0;
+  order: 2;
+  margin-left: auto;
+}
+
+/* Rows */
+.row {
+  border-bottom: 0;
+  padding: 0.65rem 1rem;
+  min-height: 50px;
+  position: relative;
+}
+
+.row + .row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 54px;
+  height: 0.5px;
+  background: var(--line);
+}
+
+.row:hover {
+  background: transparent;
+}
+
+.row--checked {
+  background: transparent;
+}
+
+.row__name {
+  font-weight: 400;
+}
+
+.row__meta {
+  font-size: 13px;
+}
+
+.check {
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  border: 2px solid var(--line-strong);
+  background: transparent;
+}
+
+.check:checked {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.check:checked::after {
+  width: 11px;
+  height: 6px;
+  border-left: 2.4px solid var(--on-brand);
+  border-bottom: 2.4px solid var(--on-brand);
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+
+.icon-btn {
+  border-radius: 999px;
+  min-width: 36px;
+  min-height: 36px;
+}
+
+.icon-btn:hover {
+  background: var(--fill);
+  border-color: transparent;
+}
+
+.stepper {
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill);
+}
+
+.stepper button {
+  background: transparent;
+  width: 34px;
+  height: 32px;
+}
+
+.stepper button:hover {
+  background: var(--fill);
+}
+
+/* Badges: deals are yellow shelf tags */
+.badge {
+  font-size: 12px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0.12rem 0.45rem;
+}
+
+.badge--deal {
+  background: var(--deal-tag);
+  color: #111;
+  border-radius: 0;
+  padding: 0.12rem 0.45rem 0.12rem 0.7rem;
+  clip-path: polygon(6px 0, 100% 0, 100% 100%, 6px 100%, 0 50%);
+}
+
+.badge--person {
+  background: var(--fill);
+  color: var(--ink-2);
+}
+
+.badge--plain {
+  background: var(--fill);
+  color: var(--ink-3);
+}
+
+/* Chips act as segmented options */
+.chip {
+  border: 0;
+  background: var(--fill);
+  color: var(--ink);
+  font-weight: 500;
+  min-height: 34px;
+  padding: 0.35rem 0.85rem;
+}
+
+.chip:hover {
+  color: var(--ink);
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+/* Inputs */
+input[type="text"],
+input[type="search"],
+input[type="number"],
+input[type="date"],
+select,
+textarea {
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 17px;
+  min-height: 44px;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 0;
+  border-color: transparent;
+}
+
+.combo__list {
+  border: 0;
+  border-radius: var(--radius);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16);
+}
+
+/* Notices and empty states */
+.notice {
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.notice--deal {
+  background: var(--deal-tint);
+}
+
+.notice--warn {
+  background: var(--alert-tint);
+}
+
+.empty {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+}
+
+.disclosure__toggle {
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.modal {
+  border: 0;
+  border-radius: 24px;
+  background: var(--paper);
+}
+
+.toast {
+  border-radius: 18px;
+  background: var(--rubber);
+  color: var(--rubber-ink);
+}
+
+#toast-host {
+  bottom: calc(var(--tabbar-h) + 30px + env(safe-area-inset-bottom));
+}
+
+.toast__action {
+  color: #ffb19f;
+}
+
+.actionbar {
+  border-top: 0;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  bottom: calc(var(--tabbar-h) + 26px + env(safe-area-inset-bottom));
+  border-radius: var(--radius-lg);
+  margin: 1.5rem 0 0;
+}
+
+/* Tab bar: floating glass on iPhone (as in Pinload) */
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 18px);
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.tabbar__inner {
+  pointer-events: auto;
+  width: min(100% - 40px, 440px);
+  height: var(--tabbar-h);
+  border-radius: 31px;
+  padding: 4px;
+  display: flex;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 8px 28px rgba(0, 0, 0, 0.14);
+}
+
+.tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  flex: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 27px;
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.tab__icon svg {
+  width: 24px;
+  height: 22px;
+  display: block;
+}
+
+.tab[aria-current="page"] {
+  color: var(--brand);
+  background: var(--fill);
+}
+
+.tab__count {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 8px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Android: a full-width bar in Android's style, Roboto, no glass */
+.android body {
+  font-family: Roboto, "Segoe UI", system-ui, sans-serif;
+  letter-spacing: 0;
+  padding-bottom: calc(80px + 16px + env(safe-area-inset-bottom));
+}
+
+.android {
+  --mono: Roboto, system-ui, sans-serif;
+}
+
+.android .tabbar {
+  bottom: 0;
+}
+
+.android .tabbar__inner {
+  width: 100%;
+  height: calc(80px + env(safe-area-inset-bottom));
+  border-radius: 0;
+  padding: 12px 8px calc(16px + env(safe-area-inset-bottom));
+  background: var(--surface-2);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.android .tab {
+  justify-content: flex-start;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  background: transparent;
+  color: var(--ink);
+}
+
+.android .tab__icon {
+  width: 56px;
+  height: 30px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+}
+
+.android .tab[aria-current="page"] {
+  background: transparent;
+  color: var(--ink);
+}
+
+.android .tab[aria-current="page"] .tab__icon {
+  background: var(--brand-tint);
+  color: var(--brand-ink);
+}
+
+.android .tab__count {
+  top: -2px;
+  left: calc(50% + 12px);
+}
+
+.android #toast-host,
+.android .actionbar {
+  bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
+/* Settings comes up as a sheet over the tabs */
+body.in-sheet .tabbar {
+  display: none;
+}
+
+body.in-sheet {
+  padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+}
+
+body.in-sheet main {
+  animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.in-sheet main {
+    animation: none;
   }
 }
