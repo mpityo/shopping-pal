@@ -329,7 +329,7 @@ export function receiptAlreadyImported(fingerprint) {
   return state.importedReceipts[fingerprint] ?? null;
 }
 
-export function importReceipt({ date, store, lines, totalCents = null, fingerprint = null }) {
+export function importReceipt({ date, store, lines, totalCents = null, savingsCents = null, fingerprint = null }) {
   if (!date || !lines?.length) return null;
   const byId = new Map(items().map((i) => [i.id, i]));
 
@@ -374,6 +374,11 @@ export function importReceipt({ date, store, lines, totalCents = null, fingerpri
   if (totalCents != null) {
     trip.totalsByStore = { ...(trip.totalsByStore || {}), [store || 'Unknown']: totalCents };
     trip.totalCents = Object.values(trip.totalsByStore).reduce((a, b) => a + b, 0);
+  }
+  // What the receipt says was saved (BOGO and other discounts), for Trends' tile.
+  if (savingsCents) {
+    trip.savingsByStore = { ...(trip.savingsByStore || {}), [store || 'Unknown']: savingsCents };
+    trip.savingsCents = Object.values(trip.savingsByStore).reduce((a, b) => a + b, 0);
   }
 
   if (fingerprint) {

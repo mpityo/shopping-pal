@@ -2,28 +2,38 @@ import { h, pluralize, modal, toast, localDate } from '../util.js';
 import { pageHead } from './frame.js';
 import * as store from '../store.js';
 import { departmentName } from '../data/departments.js';
-import { openImporter, aliasManager } from './receipts.js';
+import { openImporter } from './receipts.js';
 import { formatMoney } from '../receipts.js';
 import {
   spendSummary,
   itemStats,
   topItems,
   tripSeries,
-  departmentTotals,
   tripCadence,
+  neverBought,
   oneOffItems,
   dueItems,
-  neverBought,
   formatLongDate,
   formatShortDate,
   relativeDays,
+  monthSummary,
+  departmentShares,
+  roundDollars,
 } from '../insights.js';
 import * as ai from '../ai.js';
 import { departmentHint } from './ai-hints.js';
+import { roundAdd } from './round-add.js';
+import { openSheet, confirmSheet } from './sheet.js';
 
 let sort = { key: 'count', dir: 'desc' };
 let tableFilter = '';
 
+/**
+ * Trends (spec 07): two tiles for this month, then Where It Goes, Due Again,
+ * Top Items and Trip Size. The longer tables (spending, how often, past
+ * trips) open as pages from the rows at the end, next to Import Receipt and
+ * Log a Past Trip.
+ */
 export function renderTrends(ctx) {
   const state = store.getState();
   const trips = state.trips;
@@ -31,72 +41,32 @@ export function renderTrends(ctx) {
   if (!trips.length) {
     return h(
       'div',
-      {},
+      { class: 'trends-page' },
       head(ctx, 0),
       h(
         'div',
-        { class: 'empty' },
-        h('h3', {}, 'No trips recorded yet'),
-        h(
-          'p',
-          {},
-          'Trends come from finished trips, so there is nothing to chart until you check items off and tap “Finish trip”. The quickest way to get real history is to import a few old receipts. That fills in what you bought, when, and what it cost.',
-        ),
-        h(
-          'div',
-          { class: 'btn-row', style: { justifyContent: 'center' } },
-          h('button', { class: 'btn btn--primary', onClick: () => openImporter(ctx) }, 'Import a receipt'),
-          h('button', { class: 'btn btn--ghost', onClick: () => backfill(ctx) }, 'Log a past trip'),
-          h('button', { class: 'btn btn--ghost', onClick: () => ctx.go('list') }, 'Go to the list'),
-        ),
+        { class: 'quiet-empty' },
+        h('p', {}, 'Trends come from finished trips. Import a few old receipts to start with some history.'),
       ),
+      recordRows(ctx, trips),
     );
   }
 
   const stats = itemStats(trips);
-  const series = tripSeries(trips);
-  const allLines = trips.reduce((n, t) => n + t.items.length, 0);
-  const cadence = tripCadence(trips);
-  const lastTrip = trips[trips.length - 1];
 
   return h(
     'div',
-    {},
+    { class: 'trends-page' },
     head(ctx, trips.length),
-
-    h(
-      'div',
-      { class: 'stat-grid' },
-      stat(trips.length, 'Trips recorded'),
-      stat(allLines, 'Items bought'),
-      stat(stats.size, 'Distinct items'),
-      stat(Math.round(allLines / trips.length), 'Avg items per trip'),
-      stat(cadence ? `${cadence}d` : '—', 'Between trips'),
-    ),
-
-    h(
-      'div',
-      { class: 'notice' },
-      h('strong', {}, `Last trip: ${formatLongDate(lastTrip.date)}`),
-      `${pluralize(lastTrip.items.length, 'item')} · ${relativeDays(
-        Math.round((Date.now() - new Date(`${lastTrip.date}T12:00:00`)) / 86_400_000),
-      )}.`,
-    ),
-
-    h(
-      'div',
-      { class: 'cols cols--2' },
-      topItemsCard(trips),
-      departmentCard(trips),
-    ),
-
-    uncataloguedCard(ctx),
+    tiles(trips),
     narrativeCard(ctx, trips, stats),
-    spendCard(ctx, trips),
-    tripsCard(series),
-    cadenceTable(ctx, stats),
-    pruneCard(trips),
-    historyCard(ctx, trips),
+    whereItGoes(trips),
+    dueAgain(ctx, trips),
+    topItemsGroup(trips),
+    tripSize(tripSeries(trips)),
+    uncataloguedCard(ctx),
+    recordRows(ctx, trips),
+    moreRows(ctx, trips, stats),
   );
 }
 
@@ -104,40 +74,143 @@ function head(ctx, count) {
   return pageHead(ctx, 'Trends', count ? pluralize(count, 'trip') : '');
 }
 
-function stat(value, label) {
+function tiles(trips) {
+  const month = monthSummary(trips);
+  const name = new Date().toLocaleDateString('en-US', { month: 'long' });
   return h(
     'div',
-    { class: 'stat' },
-    h('div', { class: 'stat__value' }, String(value)),
-    h('div', { class: 'stat__label' }, label),
+    { class: 'tiles' },
+    h(
+      'div',
+      { class: 'tile' },
+      h('div', { class: 'tile__label' }, name),
+      h('div', { class: 'tile__big num' }, month.spendCents != null ? roundDollars(month.spendCents) : String(month.trips)),
+      h(
+        'div',
+        { class: 'tile__sub' },
+        month.spendCents != null ? pluralize(month.trips, 'trip') : month.trips === 1 ? 'trip' : 'trips',
+      ),
+    ),
+    h(
+      'div',
+      { class: 'tile' },
+      h('div', { class: 'tile__label' }, 'Saved'),
+      h('div', { class: 'tile__big num' }, month.savingsCents != null ? roundDollars(month.savingsCents) : '$0'),
+      h('div', { class: 'tile__sub' }, month.savingsCents != null ? 'on receipts this month' : 'Shows once a receipt has savings'),
+    ),
   );
 }
 
-function topItemsCard(trips) {
-  const top = topItems(trips, 12);
+function section(title, aside, body) {
+  return h(
+    'section',
+    { class: 'lgroup' },
+    h(
+      'h3',
+      { class: 'lgroup__head' },
+      h('span', {}, title),
+      aside ? h('span', { class: 'lgroup__count num' }, aside) : null,
+    ),
+    body,
+  );
+}
+
+function bars(rows) {
+  return h(
+    'ul',
+    { class: 'ios-group tbars' },
+    rows.map((r) =>
+      h(
+        'li',
+        { class: 'tbar' },
+        h('span', { class: 'tbar__label' }, r.label),
+        h('span', { class: 'tbar__value num' }, r.value),
+        h('span', { class: 'tbar__track' }, h('span', { class: 'tbar__fill', style: { width: `${r.width}%` } })),
+      ),
+    ),
+  );
+}
+
+function whereItGoes(trips) {
+  const shares = departmentShares(trips).slice(0, 8);
+  if (!shares.length) return null;
+  const top = shares[0].percent || 1;
+  return section(
+    'Where It Goes',
+    'of items',
+    bars(shares.map((s) => ({ label: departmentName(s.dept), value: `${s.percent}%`, width: (s.percent / top) * 100 }))),
+  );
+}
+
+function dueAgain(ctx, trips) {
+  const listIds = new Set(Object.keys(store.getState().list));
+  const due = dueItems(trips, listIds, 8).filter((s) => store.itemById(s.id));
+  if (!due.length) return null;
+  return section(
+    'Due Again',
+    String(due.length),
+    h(
+      'ul',
+      { class: 'ios-group items-rows' },
+      due.map((s) =>
+        h(
+          'li',
+          { class: 'irow' },
+          roundAdd({
+            onList: false,
+            name: s.name,
+            onAdd: () => {
+              store.addToList(s.id);
+              toast(`Added ${s.name}`, { action: 'Undo', onAction: () => store.removeFromList(s.id) });
+            },
+          }),
+          h(
+            'div',
+            { class: 'irow__main irow__main--static' },
+            h(
+              'span',
+              { class: 'lrow__text' },
+              h('span', { class: 'lrow__name' }, s.name),
+              h('span', { class: 'lrow__sub' }, `Every ${pluralize(s.cadence, 'day')}, last ${relativeDays(s.daysSince)}`),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+function topItemsGroup(trips) {
+  const top = topItems(trips, 8);
+  if (!top.length) return null;
   const max = Math.max(...top.map((t) => t.count), 1);
+  return section(
+    'Top Items',
+    'times bought',
+    bars(top.map((s) => ({ label: s.name, value: String(s.count), width: (s.count / max) * 100 }))),
+  );
+}
 
-  return h(
-    'section',
-    { class: 'card' },
-    h('div', { class: 'card__head' }, h('h3', {}, 'Top items')),
+function tripSize(series) {
+  const recent = series.slice(-16);
+  if (recent.length < 2) return null;
+  const max = Math.max(...recent.map((s) => s.count), 1);
+  const avg = Math.round(recent.reduce((n, s) => n + s.count, 0) / recent.length);
+  return section(
+    'Trip Size',
+    `about ${pluralize(avg, 'item')}`,
     h(
       'div',
-      { class: 'card__body' },
+      { class: 'ios-group tsize' },
       h(
-        'ul',
-        { class: 'bars' },
-        top.map((s) =>
+        'div',
+        { class: 'spark' },
+        recent.map((s) =>
           h(
-            'li',
-            { class: 'bar' },
-            h('span', { class: 'bar__label', title: s.name }, s.name),
-            h(
-              'span',
-              { class: 'bar__track' },
-              h('span', { class: 'bar__fill', style: { width: `${(s.count / max) * 100}%` } }),
-            ),
-            h('span', { class: 'bar__value' }, String(s.count)),
+            'div',
+            { class: 'spark__col', title: `${s.label}: ${pluralize(s.count, 'item')}` },
+            h('span', { class: 'spark__bar', style: { height: `${(s.count / max) * 100}%` } }),
+            h('span', { class: 'spark__tick' }, s.label),
           ),
         ),
       ),
@@ -145,41 +218,80 @@ function topItemsCard(trips) {
   );
 }
 
-function departmentCard(trips) {
-  const totals = [...departmentTotals(trips).entries()]
-    .map(([dept, count]) => ({ dept, count }))
-    .sort((a, b) => b.count - a.count);
-  const max = Math.max(...totals.map((t) => t.count), 1);
-
+/** Import Receipt and Log a Past Trip, in a group of their own. */
+function recordRows(ctx) {
   return h(
-    'section',
-    { class: 'card' },
-    h('div', { class: 'card__head' }, h('h3', {}, 'Where the trip goes')),
-    h(
-      'div',
-      { class: 'card__body' },
-      h(
-        'ul',
-        { class: 'bars' },
-        totals.map((t) =>
-          h(
-            'li',
-            { class: 'bar' },
-            h('span', { class: 'bar__label' }, departmentName(t.dept)),
-            h(
-              'span',
-              { class: 'bar__track' },
-              h('span', { class: 'bar__fill bar__fill--deal', style: { width: `${(t.count / max) * 100}%` } }),
-            ),
-            h('span', { class: 'bar__value' }, String(t.count)),
-          ),
-        ),
-      ),
-    ),
+    'div',
+    { class: 'ios-group' },
+    h('button', { class: 'ios-row ios-row--button', type: 'button', onClick: () => openImporter(ctx) }, 'Import Receipt'),
+    h('button', { class: 'ios-row ios-row--button', type: 'button', onClick: () => backfill(ctx) }, 'Log a Past Trip'),
   );
 }
 
-// ── Bought, but not in the catalog ───────────────────────────────────────
+/** The longer views, each a page of its own. */
+function moreRows(ctx, trips, stats) {
+  const oneOffs = oneOffItems(trips, 60);
+  const spend = spendSummary(trips);
+  const row = (label, value, open) =>
+    h(
+      'button',
+      { class: 'ios-row ios-row--nav', type: 'button', onClick: open },
+      h('span', { class: 'ios-row__label' }, label),
+      value ? h('span', { class: 'ios-row__value' }, value) : null,
+      h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'),
+    );
+  return h(
+    'div',
+    { class: 'ios-group' },
+    spend.hasPrices ? row('Spending', formatMoney(spend.totalCents), () => page('Spending', () => spendCard(ctx, trips))) : null,
+    row('How Often', pluralize(stats.size, 'item'), () =>
+      page('How Often', (refresh) => cadenceTable({ ...ctx, rerender: refresh }, itemStats(store.getState().trips))),
+    ),
+    oneOffs.length
+      ? row('Bought Once', String(oneOffs.length), () => page('Bought Once', () => pruneCard(store.getState().trips)))
+      : null,
+    row('Past Trips', String(trips.length), () => page('Past Trips', () => historyCard(ctx, store.getState().trips))),
+  );
+}
+
+/**
+ * A page over Trends, as a sheet, that redraws itself when the data changes
+ * or when its own controls ask (`refresh({ focus })`).
+ */
+function page(title, draw) {
+  let sheet = null;
+  const content = () => h('div', { class: 'page-body' }, draw(refresh));
+  function refresh({ focus = null } = {}) {
+    const old = sheet?.dialog.querySelector('.page-body');
+    if (!old) return;
+    const caret = focus ? document.getElementById(focus)?.selectionStart : null;
+    old.replaceWith(content());
+    if (focus) {
+      const el = document.getElementById(focus);
+      el?.focus();
+      if (caret != null) el?.setSelectionRange?.(caret, caret);
+    }
+  }
+  sheet = openSheet(
+    (close) =>
+      h(
+        'div',
+        {},
+        h(
+          'div',
+          { class: 'sheet__head' },
+          h('h2', { class: 'sheet__title' }, title),
+          h('button', { class: 'sheet__done', type: 'button', onClick: () => close() }, 'Done'),
+        ),
+        content(),
+      ),
+    { label: title, className: 'sheet--page' },
+  );
+  const unsubscribe = store.subscribe(() => refresh());
+  sheet.dialog.addEventListener('close', () => unsubscribe());
+}
+
+// ── Bought, but not in Items ─────────────────────────────────────────────
 
 /**
  * Things the receipts keep showing that the catalog has never had.
@@ -203,7 +315,7 @@ function uncataloguedCard(ctx) {
     h(
       'div',
       { class: 'card__head' },
-      h('h3', {}, 'Bought, but not in your catalog'),
+      h('h3', {}, 'Bought, Not in Items'),
       h('span', { class: 'spacer' }),
       h('span', { class: 'dept-note' }, pluralize(repeats.length, 'item')),
     ),
@@ -213,7 +325,7 @@ function uncataloguedCard(ctx) {
       h(
         'p',
         { class: 'dept-note' },
-        'These came up on more than one receipt and were left out because nothing in the catalog was them. Adding one records the purchases below against the trips they came from, so it starts with its history rather than from scratch.',
+        'These came up on more than one receipt and nothing in Items matched. Adding one records these purchases on the trips they came from, so it starts with its history.',
       ),
     ),
     h(
@@ -244,7 +356,7 @@ function uncataloguedCard(ctx) {
                 class: 'btn btn--sm btn--primary',
                 onClick: () => adoptDialog(ctx, entry),
               },
-              'Add to catalog',
+              'Add to Items',
             ),
             h(
               'button',
@@ -488,28 +600,24 @@ function narrativeCard(ctx, trips, stats) {
 
   function renderResult(result, at) {
     body.replaceChildren(
-      h('p', { style: { fontWeight: '700', fontSize: '1.05rem', margin: '0 0 0.6rem' } }, result.headline),
-      h(
-        'ul',
-        { class: 'plain-list' },
-        (result.points ?? []).map((point) => h('li', {}, point)),
-      ),
+      // One short paragraph (spec 07): the headline, then the points as sentences.
+      h('p', { class: 'summary__text' }, [result.headline, ...(result.points ?? [])].filter(Boolean).join(' ')),
       h(
         'p',
-        { class: 'dept-note', style: { marginTop: '0.75rem' } },
-        `Written by ${ai.MODELS.narrate} from the figures on this page${at ? ` on ${formatLongDate(at.slice(0, 10))}` : ''}. Every number here is the app's own. The assistant was given them, not asked to work them out.`,
+        { class: 'summary__note' },
+        `Written from the figures on this page${at ? `, ${formatShortDate(at.slice(0, 10))}` : ''}. Every number is the app’s own.`,
       ),
     );
   }
 
   async function run() {
-    body.replaceChildren(h('p', { class: 'dept-note' }, 'Reading the numbers…'));
+    body.replaceChildren(h('p', { class: 'summary__note' }, 'Writing…'));
     actions.replaceChildren();
     try {
       const result = await ai.narrateTrends(narrativeFacts(trips, stats));
       writeNarrative(signature, result);
       renderResult(result, new Date().toISOString());
-      actions.replaceChildren(button('Read it again', run));
+      actions.replaceChildren(button('Write Again', run));
     } catch (err) {
       body.replaceChildren(
         h(
@@ -519,7 +627,7 @@ function narrativeCard(ctx, trips, stats) {
           err.message,
         ),
       );
-      actions.replaceChildren(button('Try again', run));
+      actions.replaceChildren(button('Try Again', run));
     }
   }
 
@@ -529,13 +637,13 @@ function narrativeCard(ctx, trips, stats) {
 
   if (cached) {
     renderResult(cached, cached.at);
-    actions.append(button('Read it again', run));
+    actions.append(button('Write Again', run));
   } else {
     body.replaceChildren(
       h(
         'p',
         { class: 'dept-note' },
-        `A written read of the figures below: what is becoming a regular, what has quietly stopped, what is overdue. Costs a fraction of a cent, and only re-runs when you ask or when there is a new trip.`,
+        'What’s becoming a regular, what has stopped and what’s overdue, in a few sentences. Costs a fraction of a cent, and only runs when you ask.',
       ),
     );
     actions.append(h('button', { class: 'btn btn--primary btn--sm', onClick: run }, 'Write Summary'));
@@ -543,11 +651,11 @@ function narrativeCard(ctx, trips, stats) {
 
   return h(
     'section',
-    { class: 'card card--accent' },
+    { class: 'card summary' },
     h(
       'div',
       { class: 'card__head' },
-      h('h3', {}, 'The short version'),
+      h('h3', {}, 'Summary'),
       h('span', { class: 'spacer' }),
       actions,
     ),
@@ -655,38 +763,6 @@ function spendCard(ctx, trips) {
   );
 }
 
-function tripsCard(series) {
-  const max = Math.max(...series.map((s) => s.count), 1);
-  const recent = series.slice(-26);
-
-  return h(
-    'section',
-    { class: 'card' },
-    h(
-      'div',
-      { class: 'card__head' },
-      h('h3', {}, 'Trip size over time'),
-      h('span', { class: 'spacer' }),
-      h('span', { class: 'dept-note' }, `last ${pluralize(recent.length, 'trip')}`),
-    ),
-    h(
-      'div',
-      { class: 'card__body' },
-      h(
-        'div',
-        { class: 'spark' },
-        recent.map((s) =>
-          h(
-            'div',
-            { class: 'spark__col', title: `${s.label}: ${pluralize(s.count, 'item')}` },
-            h('span', { class: 'spark__bar', style: { height: `${(s.count / max) * 100}%` } }),
-            h('span', { class: 'spark__tick' }, s.label.replace(' ', ' ')),
-          ),
-        ),
-      ),
-    ),
-  );
-}
 
 // ── Sortable cadence table ───────────────────────────────────────────────
 
@@ -794,7 +870,7 @@ function cadenceTable(ctx, stats) {
               h('td', {}, departmentName(s.dept)),
               h('td', { class: 'num' }, String(s.count)),
               h('td', { class: 'num' }, String(s.qty)),
-              h('td', { class: 'num' }, s.cadence ? `${s.cadence}d` : '—'),
+              h('td', { class: 'num' }, s.cadence ? `${s.cadence}d` : ''),
               h('td', { class: 'num' }, s.daysSince === 0 ? 'today' : `${s.daysSince}d`),
               h('td', {}, dueBadge(s)),
             ),
@@ -850,10 +926,10 @@ function pruneCard(trips) {
               class: 'btn btn--sm btn--ghost',
               onClick: () => {
                 store.archiveItem(s.id);
-                toast(`${s.name} removed from the catalog`);
+                toast(`Removed ${s.name} from Items`);
               },
             },
-            'Remove from catalog',
+            'Remove from Items',
           ),
         ),
       ),
@@ -870,9 +946,6 @@ function historyCard(ctx, trips) {
       { class: 'card__head' },
       h('h3', {}, 'Trip history'),
       h('span', { class: 'spacer' }),
-      h('button', { class: 'btn btn--sm btn--primary', onClick: () => openImporter(ctx) }, 'Import a receipt'),
-      h('button', { class: 'btn btn--sm btn--ghost', onClick: () => backfill(ctx) }, 'Log a past trip'),
-      h('button', { class: 'btn btn--sm btn--ghost', onClick: () => aliasManager(ctx) }, 'Learned names'),
     ),
     h(
       'ul',
@@ -908,10 +981,15 @@ function historyCard(ctx, trips) {
               type: 'button',
               title: 'Delete this trip',
               'aria-label': `Delete the trip on ${formatShortDate(trip.date)}`,
-              onClick: () => {
-                if (confirm(`Delete the trip on ${formatLongDate(trip.date)}? This changes your trends.`)) {
-                  store.deleteTrip(trip.id);
-                }
+              onClick: async () => {
+                const yes = await confirmSheet({
+                  title: `Delete the trip on ${formatShortDate(trip.date)}?`,
+                  message: 'Trends are worked out again without it.',
+                  yes: 'Delete Trip',
+                  no: 'Keep',
+                  danger: true,
+                });
+                if (yes) store.deleteTrip(trip.id);
               },
             },
             '✕',
@@ -1016,5 +1094,14 @@ function backfill(ctx) {
       ),
     ),
     { wide: true },
+  );
+}
+
+function stat(value, label) {
+  return h(
+    'div',
+    { class: 'stat' },
+    h('div', { class: 'stat__value' }, String(value)),
+    h('div', { class: 'stat__label' }, label),
   );
 }

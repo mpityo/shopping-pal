@@ -190,6 +190,38 @@ export function spendSummary(trips) {
   };
 }
 
+/**
+ * This month at a glance (spec 07): trips, what was paid and what receipts
+ * say was saved. Spend and savings are null when no trip this month has
+ * them, so a tile never shows $0 for "not recorded".
+ */
+export function monthSummary(trips, now = new Date()) {
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const these = trips.filter((t) => String(t.date).startsWith(month));
+  const spend = spendSummary(these);
+  const saved = these.filter((t) => t.savingsCents != null);
+  return {
+    trips: these.length,
+    spendCents: spend.hasPrices ? spend.totalCents : null,
+    savingsCents: saved.length ? saved.reduce((sum, t) => sum + t.savingsCents, 0) : null,
+  };
+}
+
+/** Each department's share of everything bought, as whole percents, largest first. */
+export function departmentShares(trips) {
+  const totals = [...departmentTotals(trips).entries()];
+  const all = totals.reduce((sum, [, n]) => sum + n, 0);
+  if (!all) return [];
+  return totals
+    .map(([dept, count]) => ({ dept, count, percent: Math.round((count / all) * 100) }))
+    .sort((a, b) => b.count - a.count);
+}
+
+/** Dollars without cents for the tiles: "$412". */
+export function roundDollars(cents) {
+  return `$${Math.round(cents / 100).toLocaleString('en-US')}`;
+}
+
 /** What an item has cost over time, for the "am I paying more?" question. */
 export function priceHistory(trips, itemId) {
   const points = [];

@@ -7,121 +7,208 @@ import { sharingCard } from './sharing.js';
 import * as ai from '../ai.js';
 import { formatMoney } from '../receipts.js';
 import { formatLongDate } from '../insights.js';
+import { confirmSheet } from './sheet.js';
+
+/**
+ * Settings (spec 07): a sheet with an inset list, each row opening its own
+ * page (`#/settings?p=…`), so Back and Android's back step out one page.
+ */
+const PAGES = [
+  { id: 'household', title: 'Household', value: () => pluralize(store.people().length, 'person', 'people'), draw: (ctx) => householdCard(ctx) },
+  { id: 'shared', title: 'Shared List', value: () => sharedValue(), draw: (ctx) => sharingCard(ctx) },
+  { id: 'route', title: 'Store Route', value: () => 'Walmart Neighborhood', draw: (ctx) => aisleEditor(ctx, store.departments()) },
+  { id: 'words', title: 'Receipt Words', value: () => String(Object.keys(store.getState().aliases).length), draw: (ctx) => receiptWords(ctx) },
+  { id: 'assistant', title: 'Assistant', value: () => (ai.hasKey() ? 'On' : 'Off'), draw: (ctx, state) => assistCard(ctx, state) },
+  { id: 'backup', title: 'Backup & Restore', value: () => '', draw: (ctx, state) => [dataCard(ctx, state), archivedCard(ctx, state)] },
+  { id: 'about', title: 'About', value: () => '', draw: () => aboutCard() },
+];
+
+export function settingsPageId() {
+  const id = new URLSearchParams(location.hash.split('?')[1] || '').get('p');
+  return PAGES.some((p) => p.id === id) ? id : null;
+}
 
 export function renderSettings(ctx) {
   const state = store.getState();
-  const depts = store.departments();
+  const id = settingsPageId();
+  const page = PAGES.find((p) => p.id === id);
+
+  if (page) {
+    return h(
+      'div',
+      { class: 'settings-page' },
+      h(
+        'div',
+        { class: 'subpage-head' },
+        h(
+          'button',
+          // data-back: the iPhone swipe back presses it.
+          { class: 'back-btn', type: 'button', 'data-back': 'settings-page', onClick: () => ctx.closeSettingsPage() },
+          h('span', { 'aria-hidden': 'true' }, '‹'),
+          'Settings',
+        ),
+        h('h2', {}, page.title),
+      ),
+      page.draw(ctx, state),
+    );
+  }
 
   return h(
     'div',
-    {},
+    { class: 'settings-page' },
     pageHead(ctx, 'Settings', '', { done: true }),
-
-    householdCard(ctx, state),
-    sharingCard(ctx),
-    assistCard(ctx, state),
-    aisleEditor(ctx, depts),
-    dataCard(ctx, state),
-    archivedCard(ctx, state),
-    aboutCard(),
+    h(
+      'div',
+      { class: 'ios-group' },
+      PAGES.map((p) => {
+        const value = p.value();
+        return h(
+          'button',
+          { class: 'ios-row ios-row--nav', type: 'button', onClick: () => ctx.openSettingsPage(p.id) },
+          h('span', { class: 'ios-row__label' }, p.title),
+          value ? h('span', { class: 'ios-row__value' }, value) : null,
+          h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'),
+        );
+      }),
+    ),
   );
+}
+
+function sharedValue() {
+  const s = sync.getStatus();
+  if (s.state === 'off') return 'Off';
+  if (s.live) return { ok: 'Live', syncing: 'Connecting', offline: 'Offline', error: 'Needs a look' }[s.state] ?? 'On';
+  return { ok: 'On', syncing: 'Syncing', locked: 'Locked', readonly: 'Read only', error: 'Needs a look' }[s.state] ?? 'On';
 }
 
 // ── Household ────────────────────────────────────────────────────────────
 
-function householdCard(ctx, state) {
+function householdCard(ctx) {
   const people = store.people();
   const unnamed = !store.householdNamed();
+  const addInput = h('input', {
+    type: 'text',
+    id: 'add-person',
+    class: 'ios-row__input ios-row__input--left',
+    placeholder: 'Add a Person',
+    enterkeyhint: 'done',
+    'aria-label': 'Add a person',
+    onKeydown: (e) => {
+      if (e.key === 'Enter') add();
+    },
+    onChange: () => add(),
+  });
+  function add() {
+    const name = addInput.value.trim();
+    if (!name) return;
+    addInput.value = '';
+    store.addPerson(name);
+    ctx.rerender({ focus: 'add-person' });
+  }
 
   return h(
-    'section',
-    { class: `card${unnamed ? ' card--deal' : ''}` },
+    'div',
+    {},
     h(
-      'div',
-      { class: 'card__head' },
-      h('h3', {}, 'Household'),
-      h('span', { class: 'spacer' }),
-      h('span', { class: 'dept-note' }, pluralize(people.length, 'person', 'people')),
-    ),
-    h(
-      'div',
-      { class: 'card__body' },
+      'p',
+      { class: 'page-note' },
       unnamed
-        ? h(
-            'div',
-            { class: 'notice notice--deal' },
-            h('strong', {}, 'Set the names first'),
-            'Items like bagels, snacks, soda and cereal are tagged per person. Rename the placeholders below and those tags follow.',
-          )
-        : h(
-            'p',
-            { class: 'dept-note' },
-            'Items can be tagged for a person, which drives the per-person badges and filters.',
-          ),
+        ? 'Name the placeholders. Items like bagels, snacks and cereal are tagged per person, and the tags follow the names.'
+        : 'Items can be for one person. The List can sort by person, and the item sheet shows who it’s for.',
     ),
     h(
       'ul',
-      { class: 'rows' },
+      { class: 'ios-group' },
       people.map((person) =>
         h(
           'li',
-          { class: 'row' },
+          { class: 'ios-row' },
           h('input', {
             type: 'text',
+            class: 'ios-row__input ios-row__input--left',
             value: person.name,
             'aria-label': `Name for ${person.name}`,
-            style: { maxWidth: '18rem' },
             onChange: (e) => {
               store.renamePerson(person.id, e.target.value);
               ctx.rerender();
             },
           }),
-          h('div', { class: 'row__main' }),
           h(
             'button',
             {
-              class: 'icon-btn',
+              class: 'link-btn link-btn--danger',
               type: 'button',
-              title: 'Remove this person',
               'aria-label': `Remove ${person.name}`,
-              onClick: () => {
-                if (
-                  confirm(
-                    `Remove ${person.name}? Their items stay in the catalog, just no longer tagged to anyone.`,
-                  )
-                ) {
+              onClick: async () => {
+                const yes = await confirmSheet({
+                  title: `Remove ${person.name}?`,
+                  message: 'Their items stay in Items, just not for anyone in particular.',
+                  yes: 'Remove',
+                  no: 'Keep',
+                  danger: true,
+                });
+                if (yes) {
                   store.removePerson(person.id);
                   ctx.rerender();
                 }
               },
             },
-            '✕',
+            'Remove',
           ),
         ),
       ),
-    ),
-    h(
-      'div',
-      { class: 'card__body' },
-      h(
-        'button',
-        {
-          class: 'btn btn--sm btn--ghost',
-          onClick: () => {
-            const name = prompt('Name for the new person?');
-            if (name?.trim()) {
-              store.addPerson(name);
-              ctx.rerender();
-            }
-          },
-        },
-        '+ Add a person',
-      ),
+      h('li', { class: 'ios-row' }, addInput),
     ),
   );
 }
 
+// ── Receipt words ────────────────────────────────────────────────────────
+
+/** What receipts' wording has been taught to mean. Forget one to be asked again. */
+function receiptWords(ctx) {
+  const byId = new Map(store.items().map((i) => [i.id, i]));
+  const entries = Object.entries(store.getState().aliases).sort((a, b) => a[0].localeCompare(b[0]));
+  return h(
+    'div',
+    {},
+    h('p', { class: 'page-note' }, 'What receipt wording has been taught to mean. Forget one and the next receipt asks again.'),
+    entries.length
+      ? h(
+          'ul',
+          { class: 'ios-group' },
+          entries.map(([key, id]) =>
+            h(
+              'li',
+              { class: 'ios-row' },
+              h(
+                'span',
+                { class: 'ios-row__main' },
+                h('span', { class: 'ios-row__title num' }, key),
+                h('span', { class: 'ios-row__sub' }, byId.get(id)?.name ?? 'An item that was removed'),
+              ),
+              h(
+                'button',
+                {
+                  class: 'link-btn',
+                  type: 'button',
+                  'aria-label': `Forget ${key}`,
+                  onClick: () => {
+                    store.forgetAlias(key);
+                    toast(`Forgot ${key}`);
+                    ctx.rerender();
+                  },
+                },
+                'Forget',
+              ),
+            ),
+          ),
+        )
+      : h('p', { class: 'quiet-empty' }, 'Nothing yet. Fix a match when you import a receipt and it’s kept here.'),
+  );
+}
+
 // ── Claude assistance ────────────────────────────────────────────────────
+
 
 /**
  * The device key for Claude.
@@ -214,21 +301,28 @@ function assistCard(ctx, state) {
       h(
         'div',
         { class: 'btn-row' },
-        h('button', { class: 'btn btn--primary', onClick: save }, configured ? 'Replace key' : 'Save and test'),
+        h('button', { class: 'btn btn--primary', onClick: save }, configured ? 'Replace Key' : 'Save and Test'),
         configured &&
           h(
             'button',
             {
               class: 'btn btn--danger',
-              onClick: () => {
-                if (confirm('Remove the assistant key from this phone? Everything else keeps working.')) {
+              onClick: async () => {
+                const yes = await confirmSheet({
+                  title: 'Remove the assistant key?',
+                  message: 'It leaves this phone. Everything else keeps working.',
+                  yes: 'Remove Key',
+                  no: 'Keep',
+                  danger: true,
+                });
+                if (yes) {
                   ai.clearKey();
                   toast('Assistant key removed');
                   ctx.rerender();
                 }
               },
             },
-            'Remove key',
+            'Remove Key',
           ),
       ),
     ),
@@ -328,14 +422,21 @@ function aisleEditor(ctx, depts) {
         'button',
         {
           class: 'btn btn--sm btn--ghost',
-          onClick: () => {
-            if (confirm('Reset every aisle name and number back to the default layout?')) {
+          onClick: async () => {
+            const yes = await confirmSheet({
+              title: 'Reset the route?',
+              message: 'Every aisle name and number goes back to the default layout.',
+              yes: 'Reset',
+              no: 'Cancel',
+              danger: true,
+            });
+            if (yes) {
               store.resetDepartments();
               toast('Route reset to the default layout');
             }
           },
         },
-        'Reset to default',
+        'Reset to Default',
       ),
     ),
     h(
@@ -434,24 +535,27 @@ function dataCard(ctx, state) {
       h(
         'div',
         { class: 'btn-row' },
-        h('button', { class: 'btn btn--primary', onClick: downloadBackup }, 'Export a backup'),
-        h('button', { class: 'btn btn--ghost', onClick: () => importBackup(ctx) }, 'Import a backup'),
+        h('button', { class: 'btn btn--primary', onClick: downloadBackup }, 'Export a Backup'),
+        h('button', { class: 'btn btn--ghost', onClick: () => importBackup(ctx) }, 'Import a Backup'),
         h(
           'button',
           {
             class: 'btn btn--danger',
-            onClick: () => {
-              if (
-                confirm(
-                  'Erase the list, all catalog edits and every recorded trip from this browser? Export a backup first if you want to keep the history.',
-                )
-              ) {
+            onClick: async () => {
+              const yes = await confirmSheet({
+                title: 'Erase everything?',
+                message: 'The list, every Items edit and every trip leave this phone. Export a backup first to keep the history.',
+                yes: 'Erase Everything',
+                no: 'Cancel',
+                danger: true,
+              });
+              if (yes) {
                 const { undoKept } = store.resetEverything();
                 toast('Everything reset', undoKept ? { action: 'Undo', onAction: undoReplace } : {});
               }
             },
           },
-          'Erase everything',
+          'Erase Everything',
         ),
       ),
     ),

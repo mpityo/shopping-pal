@@ -2,304 +2,328 @@ import { h, matchScore, modal, toast, pluralize } from '../util.js';
 import { pageHead } from './frame.js';
 import * as store from '../store.js';
 import { allDeals, matchDealsToCatalog, feedAgeDays, isStale } from '../deals-data.js';
-import { formatLongDate } from '../insights.js';
+import { adLine, dealSummary, plural, updatedOn } from '../list-logic.js';
+import { roundAdd } from './round-add.js';
+import { dealTag } from './deal-info.js';
+import { actionSheet, openSheet, confirmSheet } from './sheet.js';
+
+/**
+ * Deals (spec 07, was BOGOs): what's on BOGO among the things you buy, with
+ * Add All, then the rest of the ad. Deals entered by hand live under ⋯.
+ */
 
 let query = '';
-let onlyMatches = false;
+const BOGO_NOTE = 'BOGO at Publix';
 
 export function renderDeals(ctx) {
   const state = store.getState();
   const feed = ctx.deals;
-  const catalog = store.items();
-  const matches = matchDealsToCatalog(feed, catalog, state.manualDeals);
-  const matchByDealKey = new Map(matches.map((m) => [dealKey(m.deal), m]));
   const onList = new Set(Object.keys(state.list));
+  const matches = matchDealsToCatalog(feed, store.items(), state.manualDeals);
 
-  const deals = allDeals(feed, state.manualDeals).filter((d) => {
-    if (onlyMatches && !matchByDealKey.has(dealKey(d))) return false;
-    if (!query) return true;
-    return matchScore(`${d.title} ${d.brand ?? ''} ${d.category ?? ''}`, query) > 0;
-  });
+  // One row per item you buy (its first deal), and the deals nothing matched.
+  const byItem = new Map();
+  for (const m of matches) if (!byItem.has(m.item.id)) byItem.set(m.item.id, m);
+  const matchedDeals = new Set(matches.map((m) => dealKey(m.deal)));
+  const everything = allDeals(feed, state.manualDeals);
+  const others = everything.filter((d) => !matchedDeals.has(dealKey(d)));
+
+  const hit = (text) => !query || matchScore(text, query) > 0;
+  const yours = [...byItem.values()]
+    .filter((m) => hit(`${m.item.name} ${m.deal.title} ${m.deal.brand ?? ''}`))
+    .sort((a, b) => a.item.name.localeCompare(b.item.name));
+  const rest = others.filter((d) => hit(`${d.title} ${d.brand ?? ''} ${d.category ?? ''}`));
+
+  const summary = dealSummary(matches, onList);
 
   return h(
     'div',
-    {},
-    pageHead(ctx, 'Deals', 'Publix buy one, get one'),
+    { class: 'deals-page' },
+    pageHead(ctx, 'Deals', adLine(feed), { actions: [moreButton(ctx, state)] }),
+    feedWarning(feed),
 
-    feedStatus(feed, state),
-
-    matches.length
+    summary.count
       ? h(
-          'section',
-          { class: 'card card--deal' },
+          'div',
+          { class: 'deal-summary' },
           h(
-            'div',
-            { class: 'card__head' },
-            h('h3', {}, `${pluralize(matches.length, 'item')} you buy ${matches.length === 1 ? 'is' : 'are'} BOGO`),
+            'p',
+            { class: 'deal-summary__text' },
+            h('strong', {}, `${plural(summary.count, 'thing')} you buy ${summary.count === 1 ? 'is' : 'are'} BOGO`),
+            summary.onList ? h('span', {}, `${summary.onList} already on your list`) : null,
           ),
-          h(
-            'ul',
-            { class: 'rows' },
-            matches.map((m) =>
-              h(
-                'li',
-                { class: 'row' },
-                h(
-                  'div',
-                  { class: 'row__main' },
-                  h(
-                    'div',
-                    { class: 'row__name' },
-                    m.item.name,
-                    m.deal.origin === 'manual' && h('span', { class: 'badge badge--plain' }, 'Added by hand'),
-                  ),
-                  h('div', { class: 'row__meta' }, m.deal.title, m.deal.savings && h('span', {}, m.deal.savings)),
-                ),
-                h(
-                  'button',
-                  {
-                    class: `btn btn--sm ${onList.has(m.item.id) ? 'btn--ghost' : 'btn--primary'}`,
-                    onClick: () => {
-                      if (onList.has(m.item.id)) store.removeFromList(m.item.id);
-                      else {
-                        store.addToList(m.item.id, { note: 'BOGO at Publix' });
-                        toast(`Added ${m.item.name}`);
-                      }
-                    },
-                  },
-                  onList.has(m.item.id) ? 'On list ✓' : 'Add',
-                ),
-              ),
-            ),
+          summary.toAdd.length
+            ? h(
+                'button',
+                { class: 'btn btn--primary btn--sm', type: 'button', onClick: () => addAll(summary.toAdd) },
+                `Add All ${summary.toAdd.length}`,
+              )
+            : null,
+        )
+      : null,
+
+    everything.length ? searchField(ctx) : null,
+
+    yours.length
+      ? group(
+          'You Buy These',
+          yours.length,
+          yours.map((m) =>
+            dealRow({
+              title: m.item.name,
+              sub: m.deal.title,
+              add: roundAdd({
+                onList: onList.has(m.item.id),
+                name: m.item.name,
+                onAdd: () => {
+                  store.addToList(m.item.id, { note: BOGO_NOTE });
+                  toast(`Added ${m.item.name}`, { action: 'Undo', onAction: () => store.removeFromList(m.item.id) });
+                },
+              }),
+            }),
           ),
         )
       : null,
 
-    h(
-      'div',
-      { class: 'toolbar' },
-      h(
-        'div',
-        { class: 'searchbar', style: { flex: '1 1 16rem', marginBottom: 0 } },
-        h('input', {
-          type: 'search',
-          id: 'deal-search',
-          placeholder: 'Search the BOGO list…',
-          value: query,
-          'aria-label': 'Search deals',
-          onInput: (e) => {
-            query = e.target.value;
-            ctx.rerender({ focus: 'deal-search' });
-          },
-        }),
-      ),
-      h(
-        'button',
-        {
-          class: 'chip',
-          type: 'button',
-          'aria-pressed': String(onlyMatches),
-          onClick: () => {
-            onlyMatches = !onlyMatches;
-            ctx.rerender();
-          },
-        },
-        'Only things we buy',
-      ),
-      h('button', { class: 'btn btn--sm btn--ghost', onClick: () => addDealByHand(ctx) }, '+ Add a deal'),
-    ),
-
-    deals.length
-      ? h(
-          'section',
-          { class: 'card' },
-          h(
-            'div',
-            { class: 'card__head' },
-            h('h3', {}, 'All BOGO deals'),
-            h('span', { class: 'spacer' }),
-            h('span', { class: 'dept-note' }, pluralize(deals.length, 'deal')),
-          ),
-          h(
-            'ul',
-            { class: 'rows' },
-            deals.map((deal) => dealRow(ctx, deal, matchByDealKey.get(dealKey(deal)), onList)),
+    rest.length
+      ? group(
+          'Everything Else',
+          rest.length,
+          rest.map((deal) =>
+            dealRow({
+              title: deal.title,
+              sub: [deal.origin === 'manual' ? 'Added by hand' : null, deal.brand, deal.savings].filter(Boolean).join(' · '),
+              add: roundAdd({ onList: false, name: deal.title, onAdd: () => addAsNewItem(ctx, deal) }),
+            }),
           ),
         )
-      : emptyDeals(feed),
+      : null,
+
+    !yours.length && !rest.length ? emptyDeals(feed) : null,
   );
 }
 
-function dealRow(ctx, deal, match, onList) {
+function searchField(ctx) {
   return h(
-    'li',
-    { class: 'row' },
+    'div',
+    { class: 'addbox' },
     h(
       'div',
-      { class: 'row__main' },
-      h(
-        'div',
-        { class: 'row__name' },
-        deal.title,
-        match && h('span', { class: 'badge badge--deal' }, 'You buy this'),
-        deal.origin === 'manual' && h('span', { class: 'badge badge--plain' }, 'By hand'),
-      ),
-      h(
-        'div',
-        { class: 'row__meta' },
-        deal.brand && h('span', {}, deal.brand),
-        deal.category && h('span', {}, deal.category),
-        deal.savings && h('span', {}, deal.savings),
-      ),
-    ),
-    h(
-      'div',
-      { class: 'row__actions' },
-      deal.origin === 'manual' &&
-        h(
-          'button',
-          {
-            class: 'icon-btn',
-            type: 'button',
-            'aria-label': `Delete ${deal.title}`,
-            title: 'Delete',
-            onClick: () => store.removeManualDeal(deal.id),
-          },
-          '✕',
-        ),
-      match
+      { class: 'addbox__field' },
+      h('span', { class: 'addbox__glass', 'aria-hidden': 'true' }),
+      h('input', {
+        type: 'search',
+        id: 'deal-search',
+        class: 'addbox__input',
+        placeholder: 'Search the Ad',
+        value: query,
+        autocomplete: 'off',
+        enterkeyhint: 'search',
+        'aria-label': 'Search the ad',
+        onInput: (e) => {
+          query = e.target.value;
+          ctx.rerender({ focus: 'deal-search' });
+        },
+      }),
+      query
         ? h(
             'button',
             {
-              class: `btn btn--sm ${onList.has(match.item.id) ? 'btn--ghost' : 'btn--primary'}`,
+              class: 'addbox__clear',
+              type: 'button',
+              'aria-label': 'Clear',
               onClick: () => {
-                if (onList.has(match.item.id)) store.removeFromList(match.item.id);
-                else {
-                  store.addToList(match.item.id, { note: 'BOGO at Publix' });
-                  toast(`Added ${match.item.name}`);
-                }
+                query = '';
+                ctx.rerender({ focus: 'deal-search' });
               },
             },
-            onList.has(match.item.id) ? 'On list ✓' : `Add ${match.item.name}`,
+            '×',
           )
-        : h(
-            'button',
-            {
-              class: 'btn btn--sm btn--ghost',
-              onClick: () => addAsNewItem(ctx, deal),
-            },
-            'Add to list',
-          ),
+        : null,
     ),
   );
 }
 
-function feedStatus(feed, state) {
-  const age = feedAgeDays(feed);
-  const manualCount = state.manualDeals.length;
+function group(title, count, rows) {
+  return h(
+    'section',
+    { class: 'lgroup' },
+    h('h3', { class: 'lgroup__head' }, h('span', {}, title), h('span', { class: 'lgroup__count num' }, String(count))),
+    h('ul', { class: 'ios-group items-rows' }, rows),
+  );
+}
 
-  // A partial refresh is the failure that hides best: the file updates every
-  // morning, the date looks current, and the only symptom is a short list.
+function dealRow({ title, sub, add }) {
+  return h(
+    'li',
+    { class: 'irow' },
+    add,
+    h(
+      'div',
+      { class: 'irow__main irow__main--static' },
+      h(
+        'span',
+        { class: 'lrow__text' },
+        h('span', { class: 'lrow__name' }, title),
+        sub ? h('span', { class: 'lrow__sub' }, sub) : null,
+      ),
+      dealTag(),
+    ),
+  );
+}
+
+function addAll(ids) {
+  for (const id of ids) store.addToList(id, { note: BOGO_NOTE });
+  toast(`Added ${plural(ids.length, 'item')}`, {
+    action: 'Undo',
+    onAction: () => ids.forEach((id) => store.removeFromList(id)),
+  });
+}
+
+function moreButton(ctx, state) {
+  return h(
+    'button',
+    {
+      class: 'head-btn head-btn--more',
+      type: 'button',
+      'aria-label': 'More',
+      onClick: () =>
+        actionSheet(
+          [
+            { label: 'Add a Deal by Hand', onSelect: () => addDealByHand(ctx) },
+            state.manualDeals.length
+              ? { label: `Deals Added by Hand (${state.manualDeals.length})`, onSelect: () => manualDeals() }
+              : null,
+            {
+              label: 'Open the Publix Ad',
+              onSelect: () => window.open('https://www.publix.com/savings/weekly-ad', '_blank', 'noopener'),
+            },
+          ],
+          { label: 'Deals' },
+        ),
+    },
+    h('span', { 'aria-hidden': 'true' }, '⋯'),
+  );
+}
+
+/** Deals entered by hand, each with Delete. */
+function manualDeals() {
+  const draw = (close) =>
+    h(
+      'div',
+      { class: 'manual-deals' },
+      h(
+        'div',
+        { class: 'sheet__head' },
+        h('h2', { class: 'sheet__title' }, 'Deals Added by Hand'),
+        h('button', { class: 'sheet__done', type: 'button', onClick: () => close() }, 'Done'),
+      ),
+      store.getState().manualDeals.length
+        ? h(
+            'ul',
+            { class: 'ios-group' },
+            store.getState().manualDeals.map((deal) =>
+              h(
+                'li',
+                { class: 'ios-row' },
+                h(
+                  'span',
+                  { class: 'ios-row__main' },
+                  h('span', { class: 'ios-row__title' }, deal.title),
+                  deal.savings ? h('span', { class: 'ios-row__sub' }, deal.savings) : null,
+                ),
+                h(
+                  'button',
+                  {
+                    class: 'link-btn link-btn--danger',
+                    type: 'button',
+                    onClick: async () => {
+                      const yes = await confirmSheet({ title: `Delete ${deal.title}?`, yes: 'Delete', no: 'Keep', danger: true });
+                      if (yes) store.removeManualDeal(deal.id);
+                    },
+                  },
+                  'Delete',
+                ),
+              ),
+            ),
+          )
+        : h('p', { class: 'quiet-empty' }, 'None left.'),
+    );
+  const sheet = openSheet(draw, { label: 'Deals added by hand', className: 'sheet--page' });
+  const unsubscribe = store.subscribe(() => {
+    const old = sheet.dialog.querySelector('.manual-deals');
+    if (old) old.replaceWith(draw(sheet.close));
+  });
+  sheet.dialog.addEventListener('close', () => unsubscribe());
+}
+
+/** Only when something is off with the ad: partial, old, national, or missing. */
+function feedWarning(feed) {
   if (feed.status === 'ok' && !isStale(feed) && feed.partialError) {
     return h(
       'div',
       { class: 'notice notice--warn' },
-      h('strong', {}, `Only part of the ad came through: ${pluralize(feed.deals.length, 'deal')}`),
-      'One of the sources did not answer, so this is not the whole week. The rest of the ad is in store, and deals can be added by hand below.',
-      h(
-        'p',
-        { class: 'dept-note', style: { marginTop: '0.5rem', marginBottom: 0 } },
-        `Refreshed ${formatLongDate(feed.updated.slice(0, 10))}: ${feed.partialError}`,
-      ),
+      h('strong', {}, `Only part of this week’s ad came through (${pluralize(feed.deals.length, 'deal')})`),
+      'The rest is in the store. Deals can be added by hand under ⋯.',
     );
   }
-
-  if (feed.status === 'ok' && !isStale(feed)) {
-    return h(
-      'div',
-      { class: 'notice notice--deal' },
-      h('strong', {}, `Ad updated ${formatLongDate(feed.updated.slice(0, 10))}`),
-      [
-        feed.store ? `Store: ${feed.store}.` : null,
-        feed.validThrough ? `Ends ${formatLongDate(feed.validThrough.slice(0, 10)).replace(/, \d{4}$/, '')}.` : null,
-        `${pluralize(feed.deals.length, 'BOGO deal')} in the feed.`,
-        manualCount ? `${pluralize(manualCount, 'deal')} added by hand.` : null,
-      ]
-        .filter(Boolean)
-        .join(' '),
-      !feed.storeNumber ? noStoreNotice() : null,
-    );
-  }
-
   if (feed.status === 'ok' && isStale(feed)) {
     return h(
       'div',
       { class: 'notice notice--warn' },
-      h('strong', {}, `The BOGO feed is ${age} days old`),
-      'The deals below may have expired. Check the ad in store, or add this week’s deals by hand.',
+      h('strong', {}, `This ad is ${feedAgeDays(feed)} days old`),
+      'Some of these deals may have ended. ',
       lastAttemptLine(feed),
     );
   }
-
-  return h(
-    'div',
-    { class: 'notice notice--warn' },
-    h('strong', {}, 'No BOGO feed yet'),
-    'Nothing has been published to data/bogos.json. The “Refresh Publix BOGOs” workflow writes that file; until it succeeds, deals can be added by hand and everything else here still works.',
-    lastAttemptLine(feed),
-  );
+  if (feed.status === 'ok' && !feed.storeNumber) {
+    return h(
+      'div',
+      { class: 'notice' },
+      h('strong', {}, 'These are Publix’s national offers'),
+      'No store number is set, so they may not match your store’s shelf. Set PUBLIX_STORE_NUMBER in the repository and run the refresh again.',
+    );
+  }
+  if (feed.status !== 'ok') {
+    return h(
+      'div',
+      { class: 'notice notice--warn' },
+      h('strong', {}, 'No ad yet'),
+      'The weekly refresh hasn’t written one. Deals can be added by hand under ⋯, and everything else works. ',
+      lastAttemptLine(feed),
+    );
+  }
+  return null;
 }
 
-/**
- * The weekly ad is per-store. Without a store number Publix answers with
- * national offers, which look nothing like the BOGOs on the shelf.
- */
-function noStoreNotice() {
-  return h(
-    'p',
-    { class: 'dept-note', style: { marginTop: '0.5rem', marginBottom: 0 } },
-    'No store number is set, so these are Publix\u2019s national offers rather than your store\u2019s weekly ad. ' +
-      'Set a PUBLIX_STORE_NUMBER repository variable and re-run the refresh workflow.',
-  );
-}
-
-/** Surfaces why the scheduled refresh is not producing fresh deals. */
 function lastAttemptLine(feed) {
   if (!feed.lastAttempt) return null;
-  return h(
-    'p',
-    { class: 'dept-note', style: { marginTop: '0.5rem', marginBottom: 0 } },
-    `Last refresh attempt ${formatLongDate(feed.lastAttempt.slice(0, 10))}`,
-    feed.lastError ? `. It failed: ${feed.lastError}` : '.',
-  );
+  const when = updatedOn(feed.lastAttempt);
+  return h('span', {}, `The last refresh was ${when}${feed.lastError ? ` and failed: ${feed.lastError}` : '.'}`);
 }
 
 function emptyDeals(feed) {
   return h(
     'div',
-    { class: 'empty' },
-    h('h3', {}, feed.status === 'ok' ? 'No deals match' : 'No deals loaded'),
+    { class: 'quiet-empty' },
     h(
       'p',
       {},
-      feed.status === 'ok'
-        ? 'Try clearing the search or the “only things we buy” filter.'
-        : 'Once the refresh workflow runs, this week’s BOGOs appear here automatically.',
-    ),
-    h(
-      'a',
-      { class: 'btn btn--ghost', href: 'https://www.publix.com/savings/weekly-ad', target: '_blank', rel: 'noopener' },
-      'Open the Publix weekly ad',
+      query
+        ? `Nothing in the ad matches “${query}”.`
+        : feed.status === 'ok'
+          ? 'Nothing in this week’s ad.'
+          : 'This week’s BOGOs show up here once the ad is in.',
     ),
   );
 }
 
 function addDealByHand(ctx) {
-  const title = h('input', { type: 'text', id: 'deal-title', required: true, placeholder: 'e.g. Cascadian Farm Cereal' });
-  const savings = h('input', { type: 'text', id: 'deal-savings', placeholder: 'e.g. BOGO, save up to $4.99' });
+  const title = h('input', { type: 'text', id: 'deal-title', required: true, placeholder: 'Cascadian Farm Cereal' });
+  const savings = h('input', { type: 'text', id: 'deal-savings', placeholder: 'BOGO, save up to $4.99' });
 
   const dialog = modal(
-    'Add a deal by hand',
+    'Add a Deal',
     h(
       'form',
       {
@@ -312,54 +336,57 @@ function addDealByHand(ctx) {
           ctx.rerender();
         },
       },
-      h(
-        'p',
-        { class: 'hint' },
-        'For deals spotted in the paper ad or in store. These are matched against your catalog the same way the fetched ones are.',
-      ),
+      h('p', { class: 'hint' }, 'For a deal in the paper ad or on the shelf. It’s matched to your items like the rest.'),
       h('div', { class: 'field' }, h('label', { for: 'deal-title' }, 'What’s on offer'), title),
       h('div', { class: 'field' }, h('label', { for: 'deal-savings' }, 'Details (optional)'), savings),
       h(
         'div',
         { class: 'btn-row' },
-        h('button', { class: 'btn btn--primary', type: 'submit' }, 'Add deal'),
+        h('button', { class: 'btn btn--primary', type: 'submit' }, 'Add Deal'),
         h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => dialog.close() }, 'Cancel'),
       ),
     ),
   );
 }
 
-/** A deal with no catalog match can still go on the list as a new item. */
+/** A deal on something not in Items yet goes on the list as a new item. */
 function addAsNewItem(ctx, deal) {
   const depts = store.departments();
   const name = h('input', { type: 'text', id: 'deal-item-name', value: deal.title, required: true });
   const dept = h(
     'select',
     { id: 'deal-item-dept' },
-    depts.map((d) => h('option', { value: d.id }, `${d.name} · ${d.aisle}`)),
+    depts.map((d) => h('option', { value: d.id, selected: d.id === 'other' }, d.name)),
   );
+  let picked = false;
+  dept.addEventListener('change', () => {
+    picked = true;
+  });
 
   const dialog = modal(
-    'Add this deal to the list',
+    'Add to List',
     h(
       'form',
       {
         onSubmit: (e) => {
           e.preventDefault();
-          const id = store.addCustomItem({ name: name.value.trim(), dept: dept.value, note: 'BOGO at Publix' });
-          store.addToList(id, { note: 'BOGO at Publix' });
+          const label = name.value.trim();
+          if (!label) return;
+          const id = store.addCustomItem({ name: label, dept: dept.value, note: BOGO_NOTE });
+          if (picked) store.updateItem(id, { deptSet: true });
+          store.addToList(id, { note: BOGO_NOTE });
           dialog.close();
-          toast(`Added ${name.value.trim()}`);
+          toast(`Added ${label}`);
           ctx.rerender();
         },
       },
-      h('p', { class: 'hint' }, 'This is not in your catalog yet. Give it a name you’d recognize and an aisle.'),
+      h('p', { class: 'hint' }, 'This isn’t in Items yet. Give it a name you’ll know and an aisle.'),
       h('div', { class: 'field' }, h('label', { for: 'deal-item-name' }, 'Name'), name),
-      h('div', { class: 'field' }, h('label', { for: 'deal-item-dept' }, 'Department / aisle'), dept),
+      h('div', { class: 'field' }, h('label', { for: 'deal-item-dept' }, 'Aisle'), dept),
       h(
         'div',
         { class: 'btn-row' },
-        h('button', { class: 'btn btn--primary', type: 'submit' }, 'Add to list'),
+        h('button', { class: 'btn btn--primary', type: 'submit' }, 'Add to List'),
         h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => dialog.close() }, 'Cancel'),
       ),
     ),

@@ -165,3 +165,38 @@ export function newRemoteChecks(before, after, now = Date.now(), windowMs = 15 *
   }
   return out.sort((a, b) => b.at - a.at);
 }
+
+/**
+ * When the ad was refreshed, in plain words: "today", "yesterday", a weekday
+ * within the week, then "Dec 9". Null when it can't be read.
+ */
+export function updatedOn(iso, now = new Date()) {
+  const day = localDay(iso);
+  if (!day) return null;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+  const days = Math.round((today - day) / 86_400_000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 7) return day.toLocaleDateString('en-US', { weekday: 'long' });
+  return day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+/** "Publix · ends Tuesday · updated Monday", from the BOGO feed (spec 07). */
+export function adLine(feed, now = new Date()) {
+  if (!feed || feed.status !== 'ok') return '';
+  const ends = endsOn(feed.validThrough, now);
+  const updated = updatedOn(feed.updated, now);
+  return [storeShortName(feed.store), ends ? `ends ${ends}` : null, updated ? `updated ${updated}` : null]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
+ * The Deals summary: of the deals on things you buy (one per item), how many
+ * are already on the list, and which ids Add All would add.
+ */
+export function dealSummary(matches, onList) {
+  const ids = [...new Set(matches.map((m) => m.item.id))];
+  const already = ids.filter((id) => onList.has(id));
+  return { count: ids.length, onList: already.length, toAdd: ids.filter((id) => !onList.has(id)) };
+}
