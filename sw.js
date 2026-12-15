@@ -67,7 +67,14 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(VERSION)
-      .then((cache) => cache.addAll(SHELL.map((path) => new URL(path, self.registration.scope).href))),
+      // cache: 'reload' skips the browser's HTTP cache. GitHub Pages lets
+      // files sit there for ten minutes, so without it a new version could
+      // be installed with the old version's files and stay that way.
+      .then((cache) =>
+        cache.addAll(
+          SHELL.map((path) => new Request(new URL(path, self.registration.scope).href, { cache: 'reload' })),
+        ),
+      ),
   );
 });
 
