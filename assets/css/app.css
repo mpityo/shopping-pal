@@ -3422,3 +3422,49 @@ body.is-edge-swiping:has(#save-banner:not([hidden])) #app {
 .receipt-paste[open] summary::before {
   transform: rotate(90deg);
 }
+
+/* Add from another app (spec 17) */
+.handoff__for {
+  margin: 0 0 0.6rem;
+  color: var(--ink-3);
+  font-size: 0.9rem;
+}
+
+.handoff {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.handoff__row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.handoff__row .check {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.handoff__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.handoff__name {
+  font-weight: 600;
+}
+
+.handoff__detail {
+  font-size: 0.8rem;
+  color: var(--ink-3);
+}

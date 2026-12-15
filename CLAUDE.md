@@ -36,6 +36,7 @@ The household grocery list, shared live between two phones: Matt's iPhone and an
 - Done: spec 14, receipts by upload and the share sheet (PR 24): Import a Receipt leads with Choose a PDF or Photo, pasting is folded away, and one line says how to share in: Android's share sheet (already worked), or on iPhone Save to Files first, because iOS has no share target for Home Screen web apps. No email import.
 - Done: spec 15, fast search (PR 26): typing in Items search and the add box redraws only the results, after a 120 ms pause, never the whole page; normalized names are remembered.
 - Done: spec 16, same-day receipts from two phones (PR 27): after live sync brings in trips, receipt imports fold into the day's first trip, the same rule one phone uses, so every phone agrees. List trips and past trips are never folded.
+- Done: spec 17, add from another app (PR 28): `#/list?add=<base64url JSON>` opens a confirm sheet; nothing is added without a press. Format in the spec; builder in assets/js/handoff.js.
 - Design board (pass 1 and the approved pass 2): https://claude.ai/artifact/HWGnCsAKdfC8Md516Xk8Bw
 
 ## Next

@@ -61,6 +61,8 @@ const SHELL = [
   'assets/js/views/item-sheet.js',
   'assets/js/views/round-add.js',
   'assets/js/views/sheet.js',
+  'assets/js/handoff.js',
+  'assets/js/views/handoff.js',
 ];
 
 self.addEventListener('install', (event) => {

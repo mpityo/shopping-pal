@@ -35,7 +35,7 @@ Collected from the Dec 14, 2026 audit ([doc](https://claude.ai/artifact/QMX7cveg
 ## Questions for Matt (ask before building)
 
 - **Pinload link:** answered (Dec 15): the apps stay separate but connected. Pinload feeds calories to a nutrition app, which recommends meals and can add the food to the Cartload list. Earlier notes: the two apps share only the look and the domain today. The same sync server could also give Pinload cross-device sync. "Add to list" from Siri or a widget would fit if Cartload ever gets Pinload's iPhone wrapper.
-- **Nutrition:** answered (Dec 15): a separate sibling app. Earlier question: add it inside Cartload, or build a separate sibling app (working name "Nutrition Pal")? Receipts already record what the house buys, which argues for a shared data layer more than diet features inside the list.
+- **Nutrition:** answered (Dec 15): a separate sibling app. Earlier question: add it inside Cartload, or build a separate sibling app (working name "Nutrition Pal")? Receipts already record what the house buys, which argues for a shared data layer more than diet features inside the list. Cartload's side of the hand-off is spec 17 (`#/list?add=`).
 - **App Store:** not planned. If that changes, reserve "Cartload" in App Store Connect and run a USPTO search, because a Shopify plugin uses the name.
 
 ## Design rules Matt set
