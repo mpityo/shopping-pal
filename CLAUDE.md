@@ -16,7 +16,7 @@ The household grocery list, shared live between two phones: Matt's iPhone and an
 ## Don't break
 
 - Storage keys `shopping-pal.*`, the `shopping-pal-shared` cache, route ids (`list`, `browse`, `deals`, `trends`, `settings`), invite links (`#/list?k=`), and old backups.
-- Live sync: `worker/` (a Cloudflare Worker plus a Durable Object), `assets/js/live.js`, `records.js`, `crypto.js` and `config.js` (`LIVE_SYNC_URL`). It deploys from `.github/workflows/deploy-sync.yml` using the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets on Matt's Pinload Cloudflare account. Spec 04 has the design.
+- Live sync: `worker/` (a Cloudflare Worker plus a Durable Object), `assets/js/live.js`, `records.js`, `crypto.js` and `config.js` (`LIVE_SYNC_URL`, now `https://sync.pinloaded.com`; the workers.dev address stays on for older copies). It deploys from `.github/workflows/deploy-sync.yml` using the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets on Matt's Pinload Cloudflare account. Spec 04 has the design.
 - `data/bogos.json` is updated by a bot ("chore:" commits from `refresh-bogos.yml`). Don't edit it by hand.
 
 ## Status (Dec 15, 2026)
@@ -37,6 +37,7 @@ The household grocery list, shared live between two phones: Matt's iPhone and an
 - Done: spec 15, fast search (PR 26): typing in Items search and the add box redraws only the results, after a 120 ms pause, never the whole page; normalized names are remembered.
 - Done: spec 16, same-day receipts from two phones (PR 27): after live sync brings in trips, receipt imports fold into the day's first trip, the same rule one phone uses, so every phone agrees. List trips and past trips are never folded.
 - Done: spec 17, add from another app (PR 28): `#/list?add=<base64url JSON>` opens a confirm sheet; nothing is added without a press. Format in the spec; builder in assets/js/handoff.js.
+- Done: spec 18, live sync at sync.pinloaded.com (PRs 29, 30). The app itself stays at mpityo.github.io; moving it would lose each phone's storage.
 - Design board (pass 1 and the approved pass 2): https://claude.ai/artifact/HWGnCsAKdfC8Md516Xk8Bw
 
 ## Next

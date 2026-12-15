@@ -28,7 +28,7 @@ Collected from the Dec 14, 2026 audit ([doc](https://claude.ai/artifact/QMX7cveg
 
 1. ~~Remove the GitHub vault and token screens~~ Done in spec 11, with the em dashes in the sync status text.
 2. ~~Check #16~~ Live sync kept both trips; fixed in spec 16.
-3. **Move sync to `sync.pinloaded.com`** (in progress, spec 18; the app stays at github.io, see the spec) (a custom domain for the worker on the same Cloudflare account). Consider hosting the app at `list.pinloaded.com`.
+3. ~~Move sync to `sync.pinloaded.com`~~ Done in spec 18. The app stays at github.io (see the spec) (a custom domain for the worker on the same Cloudflare account). Consider hosting the app at `list.pinloaded.com`.
 4. ~~Receipts by email~~ Dropped (Matt, Dec 15): no email address with Pinload in it. Receipts come in by upload or the phone's share sheet. Done in spec 14.
 5. **Names on live presence:** done in spec 13. Each phone picks its person once; "shopping too" and "Added by" use that name.
 
@@ -36,7 +36,7 @@ Collected from the Dec 14, 2026 audit ([doc](https://claude.ai/artifact/QMX7cveg
 
 - **Pinload link:** answered (Dec 15): the apps stay separate but connected. Pinload feeds calories to a nutrition app, which recommends meals and can add the food to the Cartload list. Earlier notes: the two apps share only the look and the domain today. The same sync server could also give Pinload cross-device sync. "Add to list" from Siri or a widget would fit if Cartload ever gets Pinload's iPhone wrapper.
 - **Nutrition:** answered (Dec 15): a separate sibling app. Earlier question: add it inside Cartload, or build a separate sibling app (working name "Nutrition Pal")? Receipts already record what the house buys, which argues for a shared data layer more than diet features inside the list. Cartload's side of the hand-off is spec 17 (`#/list?add=`).
-- **App Store:** not planned. If that changes, reserve "Cartload" in App Store Connect and run a USPTO search, because a Shopify plugin uses the name.
+- **App Store:** not planned. What it would take, and the name check to do first, is in docs/app-store.md.
 
 ## Design rules Matt set
 
