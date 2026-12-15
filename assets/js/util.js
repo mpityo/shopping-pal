@@ -33,8 +33,25 @@ export function clear(node) {
   return node;
 }
 
+/**
+ * Item names are normalized over and over while searching, so remember them.
+ * Cleared when it grows large, which keeps it small without bookkeeping.
+ */
+const normalized = new Map();
+
 export function normalize(text) {
-  return String(text)
+  const key = String(text);
+  let out = normalized.get(key);
+  if (out === undefined) {
+    if (normalized.size > 5000) normalized.clear();
+    out = normalizeNow(key);
+    normalized.set(key, out);
+  }
+  return out;
+}
+
+function normalizeNow(text) {
+  return text
     .toLowerCase()
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
