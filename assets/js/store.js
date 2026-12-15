@@ -57,7 +57,9 @@ const defaultState = () => ({
   peopleUpdatedAt: 0,
   prefs: {
     groupBy: 'dept',
-    hideChecked: false,
+    hideChecked: false, // unused since spec 20: Picked Up is a fold (pickedOpen)
+    /** The List's Picked Up fold is open (spec 20). Per phone. */
+    pickedOpen: false,
     person: 'all',
     /**
      * Suggestions start folded away. They sat between the search box and the

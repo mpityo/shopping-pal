@@ -152,7 +152,7 @@ export function toast(message, { action, onAction } = {}) {
   );
   host.append(node);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => clear(host), action ? UNDO_MS : 3500);
+  toastTimer = setTimeout(() => clear(host), UNDO_MS); // same four seconds for every toast (spec 20)
 }
 
 /** Focus-trapped modal dialog. Returns the <dialog> element. */

@@ -21,6 +21,8 @@ import { actionSheet, confirmSheet } from './sheet.js';
 import { dealsByItem, dealTag, dealStore, dealsHere, dealHere } from './deal-info.js';
 import { attachRowSwipe } from '../row-swipe.js';
 import { storeChip } from './store-picker.js';
+import { HOLD_MS, reducedMotion, rowPositions, flip } from '../motion.js';
+import { takeArrival } from '../presence.js';
 
 /**
  * The List (spec 06): the add box first, a card to start shopping, one row
@@ -38,8 +40,11 @@ export function renderList(ctx) {
   const dealIds = new Set([...deals.keys()]);
   const sort = sortKey(prefs.groupBy);
 
-  const visible = prefs.hideChecked ? entries.filter((e) => !e.checked) : entries;
-  const groups = groupEntries(visible, sort, groupContext());
+  // Spec 20: checked rows leave their aisle for a quiet Picked Up fold at the end.
+  const open = entries.filter((e) => !e.checked);
+  const picked = entries.filter((e) => e.checked);
+  const groups = groupEntries(open, sort, groupContext());
+  const row = (entry) => entryRow(ctx, entry, { deal: deals.get(entry.id), sort, swipe: true, dealsHere: here });
 
   return h(
     'div',
@@ -51,18 +56,6 @@ export function renderList(ctx) {
     shopCard(ctx, entries, dealIds, here ? dealStore(ctx.deals) : null, here),
     dealsRow(ctx, entries, allDeals),
     entries.length ? sortControl(sort) : null,
-    entries.length && !groups.length
-      ? h(
-          'div',
-          { class: 'quiet-empty' },
-          h('p', {}, 'Everything here is picked up.'),
-          h(
-            'button',
-            { class: 'btn btn--sm', type: 'button', onClick: () => store.setPref('hideChecked', false) },
-            'Show Picked Up',
-          ),
-        )
-      : null,
     groups.map((g) =>
       h(
         'section',
@@ -77,15 +70,32 @@ export function renderList(ctx) {
             leftLabel(g),
           ),
         ),
-        h(
-          'ul',
-          { class: 'ios-group lgroup__rows' },
-          shoppingOrder(g.items).map((entry) =>
-            entryRow(ctx, entry, { deal: deals.get(entry.id), sort, swipe: true, dealsHere: here }),
-          ),
-        ),
+        h('ul', { class: 'ios-group lgroup__rows' }, shoppingOrder(g.items).map(row)),
       ),
     ),
+    pickedFold(picked, prefs.pickedOpen, row),
+  );
+}
+
+/** "Picked Up · 3", folded until tapped; the choice sticks on this phone. */
+function pickedFold(picked, isOpen, row) {
+  if (!picked.length) return null;
+  return h(
+    'section',
+    { class: `lgroup picked${isOpen ? ' is-open' : ''}` },
+    h(
+      'button',
+      {
+        class: 'picked__toggle',
+        type: 'button',
+        'aria-expanded': String(Boolean(isOpen)),
+        onClick: () => store.setPref('pickedOpen', !isOpen),
+      },
+      h('span', {}, 'Picked Up'),
+      h('span', { class: 'picked__count num' }, String(picked.length)),
+      h('span', { class: 'chev', 'aria-hidden': 'true' }, isOpen ? '⌄' : '›'),
+    ),
+    isOpen ? h('ul', { class: 'ios-group lgroup__rows' }, shoppingOrder(picked).map(row)) : null,
   );
 }
 
@@ -312,7 +322,7 @@ export function entryRow(ctx, entry, { deal = null, sort = 'dept', swipe = false
 
   const row = h(
     'li',
-    { class: `lrow${entry.checked ? ' is-checked' : ''}`, 'data-id': entry.id },
+    { class: `lrow${entry.checked ? ' is-checked' : ''}${takeArrival(entry.id) ? ' is-arriving' : ''}`, 'data-id': entry.id },
     swipe
       ? h(
           'button',
@@ -333,12 +343,12 @@ export function entryRow(ctx, entry, { deal = null, sort = 'dept', swipe = false
 }
 
 /**
- * Check-off (spec 09): the tick and strike show at once, the row fades a
- * little, then it moves to the bottom of its group. A second tap before it
- * moves takes the check back. Unchecking is immediate.
+ * Check-off (spec 09, crafted in spec 20): the circle fills and the name
+ * strikes at once, the row holds about half a second (a second tap in that
+ * time takes it back), then the rows slide to their new places (FLIP).
+ * Unchecking is immediate. Reduced motion skips the hold and the slide.
  */
 const sinking = new Map();
-const SINK_MS = 320;
 
 function checkOff(entry, box) {
   const row = box.closest('.lrow');
@@ -348,9 +358,11 @@ function checkOff(entry, box) {
     row?.classList.remove('is-checked', 'is-sinking');
     return;
   }
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (entry.checked || reduced || !row) {
+  if (!entry.checked && document.documentElement.classList.contains('android')) navigator.vibrate?.(10);
+  if (entry.checked || reducedMotion() || !row) {
+    const before = rowPositions();
     store.toggleChecked(entry.id);
+    flip(before);
     return;
   }
   row.classList.add('is-checked', 'is-sinking');
@@ -358,8 +370,10 @@ function checkOff(entry, box) {
     entry.id,
     setTimeout(() => {
       sinking.delete(entry.id);
+      const before = rowPositions();
       store.toggleChecked(entry.id);
-    }, SINK_MS),
+      flip(before);
+    }, HOLD_MS),
   );
 }
 
@@ -368,7 +382,7 @@ function checkOff(entry, box) {
  * on a button, so a timer does it; Android's contextmenu is used too, once.
  * The tap that ends a hold doesn't also open the item sheet.
  */
-const HOLD_MS = 500;
+const PRESS_MS = 500;
 
 function attachHold(el, fn) {
   if (!el) return;
@@ -389,7 +403,7 @@ function attachHold(el, fn) {
     if (e.button) return;
     start = { x: e.clientX, y: e.clientY };
     cancel();
-    timer = setTimeout(fire, HOLD_MS);
+    timer = setTimeout(fire, PRESS_MS);
   });
   el.addEventListener('pointermove', (e) => {
     if (timer && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) cancel();
@@ -440,16 +454,11 @@ function moreButton(ctx, entries) {
 }
 
 function listMenu(ctx, entries) {
-  const prefs = store.getState().prefs;
   const checked = entries.filter((e) => e.checked).length;
   actionSheet(
     [
       entries.length ? { label: 'Share', onSelect: () => shareList() } : null,
       entries.length ? { label: 'Print', onSelect: () => setTimeout(() => window.print(), 50) } : null,
-      {
-        label: prefs.hideChecked ? 'Show Picked Up' : 'Hide Picked Up',
-        onSelect: () => store.setPref('hideChecked', !prefs.hideChecked),
-      },
       checked ? { label: 'Uncheck All', onSelect: () => store.uncheckAll() } : null,
       entries.length
         ? {

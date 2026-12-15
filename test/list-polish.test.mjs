@@ -87,7 +87,8 @@ test('Buy Again picks items due by your own trips, not on the list, not archived
 test('every add says so the same way, with Undo for four seconds', () => {
   const util = read('assets/js/util.js');
   assert.match(util, /UNDO_MS = 4000/);
-  assert.match(util, /action \? UNDO_MS : 3500/);
+  // Spec 20: every toast stays the same four seconds, Undo or not.
+  assert.match(util, /setTimeout\(\(\) => clear\(host\), UNDO_MS\)/);
   for (const f of ['add-box', 'browse', 'item-sheet', 'deals', 'trends']) {
     const src = read(`assets/js/views/${f}.js`);
     assert.doesNotMatch(src, /toast\(`Added [^`]*`\);/, `${f}.js: every add has Undo`);
