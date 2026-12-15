@@ -35,3 +35,8 @@ The household grocery list, shared live between two phones: Matt's iPhone and an
 1. **Later, small:** names on "shopping too" and "Alex added" second lines need live sync to carry a device or person name.
 2. **Once both phones show Live:** remove the old GitHub vault sync (`sync.js` GitHub path, the token screens in `views/sharing.js`, and `data/vault.json` writes). That needs its own spec.
 3. **Later ideas (not started):** auto-import receipts forwarded to an address on pinloaded.com (Cloudflare Email Routing), and whether nutrition belongs in Cartload or in a separate sibling app.
+
+
+## Recommendations
+
+The audit issues (with status), next steps and open questions are in [docs/recommendations.md](docs/recommendations.md). Read it before planning new work.
