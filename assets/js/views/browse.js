@@ -1,4 +1,4 @@
-import { h, addedToast, matchScore, modal, pluralize } from '../util.js';
+import { h, clear, debounce, addedToast, matchScore, modal, pluralize } from '../util.js';
 import { pageHead } from './frame.js';
 import * as store from '../store.js';
 import { departmentHint } from './ai-hints.js';
@@ -53,58 +53,28 @@ export function renderBrowse(ctx) {
   const counts = filterCounts(all, data);
   const shown = filterItems(all, filter, data);
 
-  const results = query
-    ? shown
-        .map((item) => ({
-          item,
-          score:
-            matchScore(item.name, query) * 2 +
-            matchScore(`${item.sub ?? ''} ${item.section ?? ''} ${item.note ?? ''}`, query),
-        }))
-        .filter((r) => r.score > 0)
-        .sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name))
-        .map((r) => r.item)
-    : null;
-
   const row = (item) =>
     itemRow(ctx, item, onList.has(item.id), deals.get(item.id), timingLine(stats.get(item.id), { filter, sort }));
-  const groups = results ? null : sortItems(shown, sort, { stats, departments: depts, filter });
+
+  // Typing redraws only this part, never the whole page (spec 15), so keys
+  // land at once even on a big catalog.
+  const body = h('div', { class: 'items-body' });
+  const fill = () => {
+    clear(body).append(...browseBody(ctx, { shown, filter, sort, stats, depts, row }));
+  };
+  fill();
+  const later = debounce(() => {
+    if (body.isConnected) fill();
+  }, SEARCH_PAUSE_MS);
 
   return h(
     'div',
     { class: 'items-page' },
     pageHead(ctx, 'Items', pluralize(all.length, 'item')),
-    searchField(ctx),
+    searchField({ now: fill, later }),
     filterChips(filter, counts),
     shown.length ? sortSeg(sort) : null,
-
-    results
-      ? results.length
-        ? h('ul', { class: 'ios-group items-rows' }, results.map(row))
-        : h(
-            'div',
-            { class: 'quiet-empty' },
-            h('p', {}, filter === 'all' ? `Nothing called “${query}” yet.` : `Nothing called “${query}” here.`),
-            h('button', { class: 'btn btn--primary', type: 'button', onClick: () => openEditor(ctx, null, query) }, 'Add Item'),
-          )
-      : groups.length
-        ? groups.map(({ label, items: group }) =>
-            label
-              ? h(
-                  'section',
-                  { class: 'lgroup' },
-                  h(
-                    'h3',
-                    { class: 'lgroup__head' },
-                    h('span', {}, label),
-                    h('span', { class: 'lgroup__count num' }, String(group.length)),
-                  ),
-                  h('ul', { class: 'ios-group items-rows' }, group.map(row)),
-                )
-              : h('ul', { class: 'ios-group items-rows' }, group.map(row)),
-          )
-        : h('div', { class: 'quiet-empty' }, h('p', {}, emptyLine(filter))),
-
+    body,
     filter === 'all'
       ? h(
           'div',
@@ -117,6 +87,57 @@ export function renderBrowse(ctx) {
         )
       : null,
   );
+}
+
+/** How long typing pauses before the results change (spec 15). */
+const SEARCH_PAUSE_MS = 120;
+
+/** The search results, or the grouped items when nothing is typed. */
+function browseBody(ctx, { shown, filter, sort, stats, depts, row }) {
+  const q = query.trim();
+  if (q) {
+    const results = searchItems(shown, q);
+    if (results.length) return [h('ul', { class: 'ios-group items-rows' }, results.map(row))];
+    return [
+      h(
+        'div',
+        { class: 'quiet-empty' },
+        h('p', {}, filter === 'all' ? `Nothing called “${q}” yet.` : `Nothing called “${q}” here.`),
+        h('button', { class: 'btn btn--primary', type: 'button', onClick: () => openEditor(ctx, null, q) }, 'Add Item'),
+      ),
+    ];
+  }
+  const groups = sortItems(shown, sort, { stats, departments: depts, filter });
+  if (!groups.length) return [h('div', { class: 'quiet-empty' }, h('p', {}, emptyLine(filter)))];
+  return groups.map(({ label, items: group }) =>
+    label
+      ? h(
+          'section',
+          { class: 'lgroup' },
+          h(
+            'h3',
+            { class: 'lgroup__head' },
+            h('span', {}, label),
+            h('span', { class: 'lgroup__count num' }, String(group.length)),
+          ),
+          h('ul', { class: 'ios-group items-rows' }, group.map(row)),
+        )
+      : h('ul', { class: 'ios-group items-rows' }, group.map(row)),
+  );
+}
+
+/** Items matching what's typed, best first. */
+export function searchItems(items, q) {
+  return items
+    .map((item) => ({
+      item,
+      score:
+        matchScore(item.name, q) * 2 +
+        matchScore(`${item.sub ?? ''} ${item.section ?? ''} ${item.note ?? ''}`, q),
+    }))
+    .filter((r) => r.score > 0)
+    .sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name))
+    .map((r) => r.item);
 }
 
 /** One row of chips; the count shows on the ones that narrow the list. */
@@ -159,50 +180,46 @@ function sortSeg(sort) {
   );
 }
 
-function searchField(ctx) {
+function searchField({ now, later }) {
+  const set = (value) => {
+    query = value;
+    input.value = value;
+    clearBtn.hidden = !value;
+    now();
+    input.focus();
+  };
+  const input = h('input', {
+    type: 'search',
+    id: 'browse-search',
+    class: 'addbox__input',
+    placeholder: 'Search Items',
+    value: query,
+    autocomplete: 'off',
+    enterkeyhint: 'search',
+    'aria-label': 'Search Items',
+    onInput: (e) => {
+      query = e.target.value;
+      clearBtn.hidden = !query;
+      later();
+    },
+    onKeydown: (e) => {
+      if (e.key === 'Escape' && query) set('');
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        now();
+        input.blur();
+      }
+    },
+  });
+  const clearBtn = h(
+    'button',
+    { class: 'addbox__clear', type: 'button', 'aria-label': 'Clear', hidden: !query, onClick: () => set('') },
+    '×',
+  );
   return h(
     'div',
     { class: 'addbox' },
-    h(
-      'div',
-      { class: 'addbox__field' },
-      h('span', { class: 'addbox__glass', 'aria-hidden': 'true' }),
-      h('input', {
-        type: 'search',
-        id: 'browse-search',
-        class: 'addbox__input',
-        placeholder: 'Search Items',
-        value: query,
-        autocomplete: 'off',
-        enterkeyhint: 'search',
-        'aria-label': 'Search Items',
-        onInput: (e) => {
-          query = e.target.value;
-          ctx.rerender({ focus: 'browse-search' });
-        },
-        onKeydown: (e) => {
-          if (e.key === 'Escape' && query) {
-            query = '';
-            ctx.rerender({ focus: 'browse-search' });
-          }
-        },
-      }),
-      query
-        ? h(
-            'button',
-            {
-              class: 'addbox__clear',
-              type: 'button',
-              'aria-label': 'Clear',
-              onClick: () => {
-                query = '';
-                ctx.rerender({ focus: 'browse-search' });
-              },
-            },
-            '×',
-          )
-        : null,
-    ),
+    h('div', { class: 'addbox__field' }, h('span', { class: 'addbox__glass', 'aria-hidden': 'true' }), input, clearBtn),
   );
 }
 

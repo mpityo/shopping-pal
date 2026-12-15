@@ -2019,6 +2019,16 @@ body.in-sheet main {
   place-items: center;
 }
 
+.addbox__clear[hidden] {
+  display: none;
+}
+
+/* Holds what changes while typing (spec 15); lays out as if it weren't there. */
+.addbox__host,
+.items-body {
+  display: contents;
+}
+
 .addbox__plus {
   appearance: none;
   border: 0;

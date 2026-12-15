@@ -1,4 +1,4 @@
-import { h, addedToast, toast, matchScore, modal } from '../util.js';
+import { h, clear, debounce, addedToast, toast, matchScore, modal } from '../util.js';
 import * as store from '../store.js';
 import { rankSearch, buyAgainPicks } from '../list-logic.js';
 import { itemStats, dueItems } from '../insights.js';
@@ -15,19 +15,15 @@ import { departmentHint } from './ai-hints.js';
 const queries = new Map();
 
 export function addBox(ctx, { id = 'quick-add', placement = 'top' } = {}) {
-  const query = queries.get(id) ?? '';
-  const results = query.trim() ? searchCatalog(query, placement === 'bottom' ? 4 : 6) : [];
-  const onList = new Set(Object.keys(store.getState().list));
-
-  const set = (value, focus = true) => {
-    queries.set(id, value);
-    ctx.rerender({ focus: focus ? id : null });
-  };
+  const limit = placement === 'bottom' ? 4 : 6;
+  let query = queries.get(id) ?? '';
+  const onList = () => new Set(Object.keys(store.getState().list));
+  const top = () => searchCatalog(query, limit).find((r) => !onList().has(r.id));
 
   function add(itemId) {
     const item = store.itemById(itemId);
     queries.set(id, '');
-    if (!onList.has(itemId)) {
+    if (!onList().has(itemId)) {
       store.addToList(itemId);
       addedToast(item.name, () => store.removeFromList(itemId));
     } else {
@@ -35,6 +31,40 @@ export function addBox(ctx, { id = 'quick-add', placement = 'top' } = {}) {
     }
     ctx.rerender({ focus: id });
   }
+
+  function addTop() {
+    const typed = query.trim();
+    if (!typed) return false;
+    const first = top();
+    if (first) add(first.id);
+    else createNew(typed, ctx, id);
+    return true;
+  }
+
+  // Typing redraws only the matches under the box, never the page (spec 15),
+  // so keys land at once. The matches catch up after a short pause.
+  const host = h('div', { class: 'addbox__host' });
+  const fill = () => {
+    const text = query.trim();
+    clear(host);
+    const node = text ? matches(ctx, id, text, searchCatalog(query, limit), onList(), add) : buyAgain(ctx, id, onList(), add);
+    if (node) host.append(node);
+  };
+  const later = debounce(() => {
+    if (host.isConnected) fill();
+  }, SEARCH_PAUSE_MS);
+
+  const typed = (value) => {
+    query = value;
+    queries.set(id, value);
+    clearBtn.hidden = !value;
+    plus.setAttribute('aria-label', value.trim() ? `Add ${value.trim()}` : 'Add an item');
+  };
+  const set = (value) => {
+    typed(value);
+    input.value = value;
+    fill();
+  };
 
   const input = h('input', {
     type: 'search',
@@ -46,18 +76,35 @@ export function addBox(ctx, { id = 'quick-add', placement = 'top' } = {}) {
     value: query,
     'aria-label': 'Add an item',
     'aria-controls': `${id}-results`,
-    onInput: (e) => set(e.target.value),
+    onInput: (e) => {
+      typed(e.target.value);
+      later();
+    },
     onKeydown: (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        const first = results.find((r) => !onList.has(r.id));
-        if (first) add(first.id);
-        else if (query.trim()) createNew(query.trim(), ctx, id);
+        addTop();
       } else if (e.key === 'Escape') {
-        set('', false);
+        set('');
+        input.blur();
       }
     },
   });
+
+  const clearBtn = h(
+    'button',
+    {
+      class: 'addbox__clear',
+      type: 'button',
+      'aria-label': 'Clear',
+      hidden: !query,
+      onClick: () => {
+        set('');
+        input.focus();
+      },
+    },
+    '×',
+  );
 
   const plus = h(
     'button',
@@ -66,72 +113,62 @@ export function addBox(ctx, { id = 'quick-add', placement = 'top' } = {}) {
       type: 'button',
       'aria-label': query.trim() ? `Add ${query.trim()}` : 'Add an item',
       onClick: () => {
-        if (!query.trim()) {
-          document.getElementById(id)?.focus();
-          return;
-        }
-        const first = results.find((r) => !onList.has(r.id));
-        if (first) add(first.id);
-        else createNew(query.trim(), ctx, id);
+        if (!addTop()) input.focus();
       },
     },
     '+',
   );
 
-  const list = query.trim()
-    ? h(
-        'ul',
-        { class: 'addbox__results ios-group', id: `${id}-results`, role: 'listbox' },
-        results.map((item) =>
-          h(
-            'li',
-            {},
-            h(
-              'button',
-              {
-                class: 'ios-row ios-row--pick',
-                type: 'button',
-                disabled: onList.has(item.id),
-                onClick: () => add(item.id),
-              },
-              h(
-                'span',
-                { class: 'ios-row__main' },
-                h('span', { class: 'ios-row__title' }, item.name),
-                h('span', { class: 'ios-row__sub' }, deptName(item.dept)),
-              ),
-              h('span', { class: 'ios-row__value' }, onList.has(item.id) ? 'On List' : 'Add'),
-            ),
-          ),
-        ),
-        h(
-          'li',
-          {},
-          h(
-            'button',
-            { class: 'ios-row ios-row--pick', type: 'button', onClick: () => createNew(query.trim(), ctx, id) },
-            h('span', { class: 'ios-row__main' }, h('span', { class: 'ios-row__title' }, `Add “${query.trim()}” as a new item`)),
-          ),
-        ),
-      )
-    : null;
-
-  const again = query.trim() ? null : buyAgain(ctx, id, onList, add);
+  fill();
 
   return h(
     'div',
     { class: `addbox addbox--${placement}` },
-    placement === 'bottom' ? (list ?? again) : null,
-    h(
-      'div',
-      { class: 'addbox__field' },
-      input,
-      query
-        ? h('button', { class: 'addbox__clear', type: 'button', 'aria-label': 'Clear', onClick: () => set('') }, '×')
-        : null,
-      plus,
+    placement === 'bottom' ? host : null,
+    h('div', { class: 'addbox__field' }, input, clearBtn, plus),
+    placement === 'bottom' ? null : host,
+  );
+}
+
+/** How long typing pauses before the matches change (spec 15). */
+const SEARCH_PAUSE_MS = 120;
+
+/** The matches for what's typed, then "Add 'x' as a new item". */
+function matches(ctx, id, typed, results, onList, add) {
+  return h(
+    'ul',
+    { class: 'addbox__results ios-group', id: `${id}-results`, role: 'listbox' },
+    results.map((item) =>
+      h(
+        'li',
+        {},
+        h(
+          'button',
+          {
+            class: 'ios-row ios-row--pick',
+            type: 'button',
+            disabled: onList.has(item.id),
+            onClick: () => add(item.id),
+          },
+          h(
+            'span',
+            { class: 'ios-row__main' },
+            h('span', { class: 'ios-row__title' }, item.name),
+            h('span', { class: 'ios-row__sub' }, deptName(item.dept)),
+          ),
+          h('span', { class: 'ios-row__value' }, onList.has(item.id) ? 'On List' : 'Add'),
+        ),
+      ),
     ),
-    placement === 'bottom' ? null : (list ?? again),
+    h(
+      'li',
+      {},
+      h(
+        'button',
+        { class: 'ios-row ios-row--pick', type: 'button', onClick: () => createNew(typed, ctx, id) },
+        h('span', { class: 'ios-row__main' }, h('span', { class: 'ios-row__title' }, `Add “${typed}” as a new item`)),
+      ),
+    ),
   );
 }
 
