@@ -21,13 +21,13 @@ Collected from the Dec 14, 2026 audit ([doc](https://claude.ai/artifact/QMX7cveg
 | 13 | App updates could half-load | Fixed (spec 02 D) |
 | 14 | Whole-page redraw stole typing on remote changes | Fixed (spec 03) |
 | 15 | Live sync must keep the invite-link encryption | Done (spec 04) |
-| 16 | Two phones importing receipts for the same day make two trips | **Open:** check whether live sync merges them; if not, it needs a spec |
+| 16 | Two phones importing receipts for the same day make two trips | Fixed by spec 16: imports fold into the day's first trip after live sync |
 | 17 | Stale "saved only on this device" copy | Fixed (spec 02 F, then spec 05) |
 
 ## Next steps
 
 1. ~~Remove the GitHub vault and token screens~~ Done in spec 11, with the em dashes in the sync status text.
-2. **Check #16** (same-day receipts from two phones).
+2. ~~Check #16~~ Live sync kept both trips; fixed in spec 16.
 3. **Move sync to `sync.pinloaded.com`** (a custom domain for the worker on the same Cloudflare account). Consider hosting the app at `list.pinloaded.com`.
 4. ~~Receipts by email~~ Dropped (Matt, Dec 15): no email address with Pinload in it. Receipts come in by upload or the phone's share sheet. Done in spec 14.
 5. **Names on live presence:** done in spec 13. Each phone picks its person once; "shopping too" and "Added by" use that name.
