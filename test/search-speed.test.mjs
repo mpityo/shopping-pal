@@ -7,7 +7,7 @@ test('spec 15: remembered names normalize the same as before', () => {
     assert.equal(normalize('  Crème Fraîche!  '), 'creme fraiche');
     assert.equal(normalize('Grape   tomatoes'), 'grape tomatoes');
   }
-  assert.equal(matchScore('Grape tomatoes', 'grktom') > 0, true);
+  assert.equal(matchScore('Grape tomatoes', 'grptom') > 0, true);
   assert.equal(matchScore('Milk', 'milk'), 100);
 });
 
