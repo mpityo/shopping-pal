@@ -218,3 +218,9 @@ test('every script is in the offline shell', () => {
     );
   for (const file of walk('assets/js')) assert.ok(sw.includes(`'${file}'`), `${file} is missing from sw.js`);
 });
+
+test('a new version installs fresh files, not the HTTP cache', () => {
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const install = sw.slice(sw.indexOf("addEventListener('install'"), sw.indexOf("addEventListener('activate'"));
+  assert.match(install, /cache: 'reload'/);
+});
