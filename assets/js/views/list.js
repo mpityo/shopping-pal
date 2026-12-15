@@ -14,6 +14,7 @@ import {
   leftLabel,
   endsOn,
   headingOutLine,
+  noteDealHere,
 } from '../list-logic.js';
 import { addBox } from './add-box.js';
 import { openItemSheet, removeWithUndo } from './item-sheet.js';
@@ -106,9 +107,9 @@ export function groupContext() {
 // ── The card that starts a shop ──────────────────────────────────────────
 
 function shopCard(ctx, entries, dealIds, dealsAt, here = true) {
-  const s = listSummary(entries, dealIds);
   // "BOGO" in a note only counts at the store the deals are for, like the feed's.
-  if (!here) s.onDeal = entries.filter((e) => dealIds.has(e.id)).length;
+  const storeName = store.currentStore()?.name;
+  const s = listSummary(entries, dealIds, (note) => noteDealHere(note, storeName, here));
   if (!s.count) {
     return h('div', { class: 'shop-card shop-card--empty' }, h('div', { class: 'shop-card__title' }, 'Nothing on the list'));
   }
@@ -278,7 +279,8 @@ export function sortControl(sort) {
  */
 export function entryRow(ctx, entry, { deal = null, sort = 'dept', swipe = false, dealsHere = true, onHold = null } = {}) {
   // A "BOGO" note is shown as the tag, but only at the store the deals are for (spec 19).
-  const noteIsDeal = dealsHere && /^bogo( at publix)?$/i.test((entry.note || '').trim());
+  const noteHere = noteDealHere(entry.note, store.currentStore()?.name, dealsHere);
+  const noteIsDeal = noteHere && /^bogo( at publix)?$/i.test((entry.note || '').trim());
   const second = [
     entry.note && !noteIsDeal ? entry.note : null,
     entry.person && sort !== 'person' ? `For ${personLabel(entry.person)}` : null,
@@ -286,7 +288,7 @@ export function entryRow(ctx, entry, { deal = null, sort = 'dept', swipe = false
   ]
     .filter(Boolean)
     .join(' · ');
-  const onDeal = deal || (dealsHere && /bogo/i.test(entry.note || ''));
+  const onDeal = deal || noteHere;
 
   const slide = h(
     'div',

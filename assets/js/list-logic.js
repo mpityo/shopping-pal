@@ -93,14 +93,17 @@ export function inStorePlan(groups) {
   };
 }
 
-/** The numbers on the List's Start Shopping card. `dealIds`: ids of items on BOGO. */
-export function listSummary(entries, dealIds = new Set()) {
+/**
+ * The numbers on the List's Start Shopping card. `dealIds`: ids of items on BOGO.
+ * `noteHere(note)` says whether a "BOGO" note counts at this store (spec 19).
+ */
+export function listSummary(entries, dealIds = new Set(), noteHere = (n) => /bogo/i.test(n || '')) {
   return {
     count: entries.length,
     aisles: new Set(entries.map((e) => e.dept || 'other')).size,
     left: entries.filter((e) => !e.checked).length,
     aislesLeft: new Set(entries.filter((e) => !e.checked).map((e) => e.dept || 'other')).size,
-    onDeal: entries.filter((e) => dealIds.has(e.id) || /bogo/i.test(e.note || '')).length,
+    onDeal: entries.filter((e) => dealIds.has(e.id) || noteHere(e.note)).length,
     picked: entries.filter((e) => e.checked).length,
   };
 }
@@ -315,4 +318,16 @@ export function badgeCount(entries, inStore = false) {
   const left = entries.filter((e) => !e.checked).length;
   const started = inStore || entries.some((e) => e.checked);
   return started ? left : entries.length;
+}
+
+/**
+ * Is a "BOGO" note a deal at this store? "BOGO at Publix" names its store, so
+ * it counts only on a Publix trip, ad loaded or not. A bare "BOGO" follows
+ * the ad (`adHere`). Anything without "BOGO" is just a note.
+ */
+export function noteDealHere(note, storeName, adHere = true) {
+  const text = String(note || '');
+  if (!/bogo/i.test(text)) return false;
+  const at = text.match(/\bbogo\s+at\s+(.+)$/i);
+  return at ? dealsAtStore(storeName, at[1]) : adHere;
 }
