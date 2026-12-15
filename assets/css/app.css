@@ -3178,6 +3178,71 @@ body.is-edge-swiping:has(#save-banner:not([hidden])) #app {
   color: var(--brand);
 }
 
+/* ── Spec 20: motion and the Picked Up fold ──────────────────────────── */
+
+/* The tick: the circle fills (0.12 s, above) and the name strikes and dims. */
+.lrow__name {
+  transition: color 0.15s ease;
+}
+
+/* Spec 09's sink is now a hold: strike and dim, stay put, then the rows slide (FLIP). */
+.lrow.is-sinking .lrow__slide {
+  animation: none;
+  opacity: 0.7;
+  transition: opacity 0.15s ease;
+}
+
+/* A row the other phone added fades from a pale accent to nothing. */
+.lrow.is-arriving .lrow__slide {
+  animation: lrow-arrive 1s ease-out;
+}
+
+@keyframes lrow-arrive {
+  from { background-color: var(--brand-tint); }
+}
+
+/* Picked Up: one quiet fold at the end of the List */
+.picked__toggle {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--ink-3);
+  cursor: pointer;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 6px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.picked__count {
+  margin-left: auto;
+  font-weight: 500;
+  font-size: 13px;
+}
+
+/* Entering and leaving the store: a short crossfade where View Transitions exist. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.25s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lrow.is-arriving .lrow__slide {
+    animation: none;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
 /* In-store rows: bigger targets for a cart and one hand. */
 .store-page .lrow__slide,
 .store-page .lrow__main {

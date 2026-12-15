@@ -14,6 +14,7 @@ import { openImporter } from './views/receipts.js';
 import { openHandoff } from './views/handoff.js';
 import { decodeHandoff } from './handoff.js';
 import { badgeCount } from './list-logic.js';
+import { withTransition } from './motion.js';
 
 // Route ids are unchanged from Shopping Pal so saved links and invites work.
 const ROUTES = [
@@ -109,7 +110,20 @@ function currentRoute() {
 
 // ── Render ───────────────────────────────────────────────────────────────
 
+/**
+ * Entering and leaving the store crossfade (spec 20) where the phone has
+ * View Transitions; everything else just draws.
+ */
+let drawnInStore = null;
 function render(opts = {}) {
+  const inStore = shopping();
+  const changed = drawnInStore !== null && inStore !== drawnInStore;
+  drawnInStore = inStore;
+  if (changed) withTransition(() => draw(opts));
+  else draw(opts);
+}
+
+function draw(opts = {}) {
   ctx.route = currentRoute();
   const route = ROUTES.find((r) => r.id === ctx.route);
 

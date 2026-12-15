@@ -46,7 +46,7 @@ export function renderTrends(ctx) {
       h(
         'div',
         { class: 'quiet-empty' },
-        h('p', {}, 'Trends come from finished trips. Import a few old receipts to start with some history.'),
+        h('p', {}, 'Trends fill in as you finish trips.'),
       ),
       recordRows(ctx, trips),
     );

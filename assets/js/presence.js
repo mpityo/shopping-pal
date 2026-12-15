@@ -12,6 +12,8 @@ export const SHOW_FOR_MS = 15 * 60_000;
 
 let before = snapshot();
 let last = null; // { id, name, at, by }
+/** Items the other phone just added, by id -> when (spec 20), for a quiet fade. */
+const arrivals = new Map();
 
 function snapshot() {
   return Object.fromEntries(
@@ -22,6 +24,10 @@ function snapshot() {
 store.subscribe((state, meta = {}) => {
   const after = state.list;
   if (meta.remote) {
+    const now = Date.now();
+    // A few at a time is someone adding; dozens is a first sync, which stays still.
+    const added = Object.keys(after).filter((id) => !before[id]);
+    if (added.length <= 3) for (const id of added) arrivals.set(id, now);
     const [newest] = newRemoteChecks(before, after);
     if (newest && (!last || newest.at >= last.at)) {
       last = { ...newest, name: store.itemById(newest.id)?.name ?? 'something' };
@@ -34,4 +40,15 @@ store.subscribe((state, meta = {}) => {
 export function lastRemoteCheck(now = Date.now()) {
   if (!last || now - last.at > SHOW_FOR_MS) return null;
   return last;
+}
+
+/**
+ * True once for a row the other phone added in the last few seconds, so its
+ * first draw fades in from a pale accent (spec 20). Never slides or reorders.
+ */
+export function takeArrival(id, now = Date.now()) {
+  const at = arrivals.get(id);
+  if (at == null) return false;
+  arrivals.delete(id);
+  return now - at < 5_000;
 }
