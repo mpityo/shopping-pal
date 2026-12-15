@@ -47,6 +47,15 @@ const SHELL = [
   'assets/js/views/receipts.js',
   'assets/js/views/ai-hints.js',
   'assets/js/views/item-picker.js',
+  'assets/js/list-logic.js',
+  'assets/js/presence.js',
+  'assets/js/row-swipe.js',
+  'assets/js/swipe-back.js',
+  'assets/js/views/add-box.js',
+  'assets/js/views/deal-info.js',
+  'assets/js/views/in-store.js',
+  'assets/js/views/item-sheet.js',
+  'assets/js/views/sheet.js',
 ];
 
 self.addEventListener('install', (event) => {
