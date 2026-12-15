@@ -23,7 +23,7 @@ The household grocery list, shared live between two phones: Matt's iPhone and an
 
 - Done: specs 01 to 04 (tests, fixes, live sync, PR 10 and 11) and specs 05 to 07 (written, PR 12).
 - Done: spec 05, Cartload part 1 (name, red list icon, tokens, four tabs, Settings sheet, Android frame, copy pass), PR 13.
-- Done: spec 06, Cartload part 2 (the List, in-store mode, the item sheet, iPhone swipe-back), PR 14. List logic is in `assets/js/list-logic.js` (tested); sheets go through `views/sheet.js` so each one is a history entry; in-store mode is `#/list?shop` and is remembered in `prefs.inStore`. "Shopping too" is read from checks that arrive over live sync and says "Someone", because live sync carries no device names.
+- Done: spec 06, Cartload part 2 (the List, in-store mode, the item sheet, iPhone swipe-back), PR 14. List logic is in `assets/js/list-logic.js` (tested); sheets go through `views/sheet.js` so each one is a history entry; in-store mode is `#/list?shop` and is remembered in `prefs.inStore`. "Shopping too" is read from checks that arrive over live sync and says "Someone" unless the other phone picked its person (spec 13).
 - Done: spec 07, Cartload part 3 (Items, Deals, Trends and Settings in the new look), PR 15. Items and Deals rows use the round + from `views/round-add.js`; Trends' deeper views open as page sheets; Settings rows each open `#/settings?p=<id>`, a history step of its own. Receipts now store what they saved (`trip.savingsCents`, `savingsByStore`) for Trends' Saved tile, so older trips show none.
 - Done: spec 08, deal matching, PR 16: `assets/js/deal-match.js` (DOM-free, tested) reads a head and modifiers for each item and deal; kind and form must agree, brand and flavor only make a match close. Strong matches drive Add All, the List's BOGO tag and counts; close ones show in their own group. Not This is stored on the item override as `dealsDeclined` (deal titles, normalized), so it syncs with no new record kind. The store in "BOGO at Publix" comes from the feed via `dealStore()` in `views/deal-info.js`.
 - Done: spec 09, PR 17: check-off, Buy Again and small fixes: a checked row strikes, fades and sinks after 320 ms (`checkOff` in `views/list.js`); counts say what's left (`leftLabel`, `storeCount`, `listSummary().left`); Buy Again chips live in the add box and show only on `:focus-within` with nothing typed; type-ahead uses `rankSearch` (exact, then bought, then text); every add goes through `addedToast` with Undo for `UNDO_MS` (4 s).
@@ -31,6 +31,7 @@ The household grocery list, shared live between two phones: Matt's iPhone and an
 - Done: spec 11, removed the GitHub vault, PR 20: `sync.js` is live only (which list this phone is in, invite links, starting live sync); the token screens, `data/vault.json` and the file's `seal`/`open` in `crypto.js` are gone. `shopping-pal.sync` is cleaned on load to `{ enabled, remember, key, mode }`, so an old GitHub token is deleted from the phone, and an old GitHub phone joins live sync with its key. Closes audit issue 9.
 - Done: spec 12, Items chips and sort (PR 21): All, Due Soon, On Deal, Bought Before, and Aisle, A to Z, Last Bought, in `assets/js/items-logic.js` (DOM-free, tested). Due Soon uses the same 0.85 rule as Buy Again; On Deal uses `dealsByItem`. Kept per phone in `prefs.itemsFilter` and `prefs.itemsSort`.
 - Fix (PR 22): `sw.js` installs a new version with `cache: 'reload'`, so it never caches the old files that GitHub Pages leaves in the browser's HTTP cache for ten minutes.
+- Done: spec 13, names on live activity (PR 23): each phone picks its person once (`prefs.me`, per phone); new list entries carry `by` and checks carry `checkedBy`, inside the existing `l:` records, so "shopping too" and "Added by" use real names. Placeholder names still show as "Someone".
 - Design board (pass 1 and the approved pass 2): https://claude.ai/artifact/HWGnCsAKdfC8Md516Xk8Bw
 
 ## Next
@@ -40,7 +41,7 @@ Matt's directions (Dec 15, 2026):
 - **Receipts come in by upload or the phone's share sheet, with no email address.** He doesn't want an address with Pinload in it, so drop the receipts-by-email idea. The share target (`/share-receipt` in `sw.js`) and Import a Receipt are the way in.
 - **The apps stay separate but talk to each other.** Pinload (mpityo/gym-pal) feeds calories to a separate nutrition app, which recommends foods and meals and can put the food they need onto the Cartload list. Cartload needs a way for a sibling app to add items; that needs its own spec.
 
-Queued in the task, each its own spec: names on "shopping too" and "added by" (live sync has to carry a device or person name); receipts by upload and the share sheet only.
+Queued in the task: receipts by upload and the share sheet only (spec 14).
 
 ## Recommendations
 

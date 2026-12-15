@@ -161,6 +161,30 @@ function householdCard(ctx) {
       ),
       h('li', { class: 'ios-row' }, addInput),
     ),
+    people.length ? thisPhone(ctx, people) : null,
+  );
+}
+
+/** Who uses this phone (spec 13): on a shared list, the other phones show this name. Kept on this phone only. */
+function thisPhone(ctx, people) {
+  const me = store.me();
+  const pick = (id) => {
+    store.setMe(id);
+    ctx.rerender();
+  };
+  return h(
+    'div',
+    { class: 'this-phone' },
+    h('h3', { class: 'this-phone__label' }, 'This Phone'),
+    h(
+      'div',
+      { class: 'chips this-phone__chips', role: 'group', 'aria-label': 'Who uses this phone' },
+      people.map((p) =>
+        h('button', { class: 'chip', type: 'button', 'aria-pressed': String(me === p.id), onClick: () => pick(p.id) }, p.name),
+      ),
+      h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!me), onClick: () => pick(null) }, 'No One'),
+    ),
+    h('p', { class: 'page-note' }, 'On a shared list, the other phones say who added and checked things.'),
   );
 }
 

@@ -163,7 +163,7 @@ export function newRemoteChecks(before, after, now = Date.now(), windowMs = 15 *
     if (!entry?.checked || before?.[id]?.checked) continue;
     const at = entry.updatedAt ?? 0;
     if (now - at > windowMs) continue;
-    out.push({ id, at });
+    out.push({ id, at, by: entry.checkedBy ?? null });
   }
   return out.sort((a, b) => b.at - a.at);
 }

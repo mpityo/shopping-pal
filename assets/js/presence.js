@@ -1,8 +1,8 @@
 /**
  * "Shopping too" in in-store mode (spec 06): what the other phone just
- * checked off, worked out from the changes live sync brings in. Live sync
- * itself is unchanged and doesn't say who is on the other phone, so the bar
- * names them as "Someone".
+ * checked off, worked out from the changes live sync brings in. Since spec 13
+ * a checked entry carries checkedBy, the person that phone picked, so the bar
+ * can name them; without it they are "Someone".
  */
 import * as store from './store.js';
 import { newRemoteChecks } from './list-logic.js';
@@ -11,7 +11,7 @@ import { newRemoteChecks } from './list-logic.js';
 export const SHOW_FOR_MS = 15 * 60_000;
 
 let before = snapshot();
-let last = null; // { id, name, at }
+let last = null; // { id, name, at, by }
 
 function snapshot() {
   return Object.fromEntries(

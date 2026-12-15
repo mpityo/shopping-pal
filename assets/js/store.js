@@ -15,7 +15,7 @@ const listeners = new Set();
 
 const defaultState = () => ({
   version: 1,
-  /** id -> { qty, note, checked, addedAt, updatedAt } */
+  /** id -> { qty, note, checked, addedAt, updatedAt, by?, checkedBy? } (by: person ids, spec 13) */
   list: {},
   /** id -> timestamp, so a removal on one phone is not undone by another */
   listRemoved: {},
@@ -76,6 +76,13 @@ const defaultState = () => ({
     /** Items' chip and sort (spec 12), per phone like the List's sort. */
     itemsFilter: 'all',
     itemsSort: 'aisle',
+    /**
+     * Which household person uses this phone (spec 13), so live sync can say
+     * who added or checked something. Per phone, never shared. meAsked: the
+     * one-time question was answered or put off.
+     */
+    me: null,
+    meAsked: false,
     /**
      * Claude assistance, per device. Flat keys rather than a nested object so
      * they merge with the defaults on load. These only matter when a key has
@@ -259,6 +266,7 @@ export function addToList(id, patch = {}) {
       note: '',
       checked: false,
       addedAt: now,
+      ...(me() ? { by: me() } : {}),
       ...patch,
       updatedAt: now,
     };
@@ -282,6 +290,8 @@ export function toggleChecked(id) {
   const entry = state.list[id];
   if (!entry) return;
   entry.checked = !entry.checked;
+  if (entry.checked && me()) entry.checkedBy = me();
+  else delete entry.checkedBy;
   entry.updatedAt = Date.now();
   emit();
 }
@@ -315,6 +325,7 @@ export function uncheckAll() {
   const now = Date.now();
   for (const entry of Object.values(state.list)) {
     entry.checked = false;
+    delete entry.checkedBy;
     entry.updatedAt = now;
   }
   emit();
@@ -683,6 +694,24 @@ export function people() {
 
 export function personName(id) {
   return state.people.find((p) => p.id === id)?.name ?? null;
+}
+
+/** The person who uses this phone (spec 13), or null if not picked or since removed. */
+export function me() {
+  const id = state.prefs.me;
+  return id && state.people.some((p) => p.id === id) ? id : null;
+}
+
+/** Pick who uses this phone; null to stop saying. Either way the question is answered. */
+export function setMe(id) {
+  state.prefs = { ...state.prefs, me: id || null, meAsked: true };
+  emit();
+}
+
+/** A person's name to show to someone else, or null for a placeholder ("Person 2") or no one. */
+export function shownName(id) {
+  const name = personName(id);
+  return name && !/^Person \d+$/.test(name) ? name : null;
 }
 
 /** True once the placeholder names have been replaced with real ones. */
