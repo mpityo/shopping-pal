@@ -1,7 +1,7 @@
 import { h, toast } from '../util.js';
 import * as store from '../store.js';
 import * as sync from '../sync.js';
-import { sortKey, groupEntries, inStorePlan, plural, ago } from '../list-logic.js';
+import { sortKey, groupEntries, inStorePlan, plural, ago, storeCount } from '../list-logic.js';
 import { lastRemoteCheck } from '../presence.js';
 import { addBox } from './add-box.js';
 import { entryRow, sortControl, groupContext } from './list.js';
@@ -51,7 +51,7 @@ export function renderInStore(ctx) {
         'div',
         { class: 'store-head__title' },
         h('h2', {}, 'In Store'),
-        h('div', { class: 'store-head__sub num' }, entries.length ? `${picked} of ${entries.length} picked up` : 'Nothing on the list'),
+        h('div', { class: 'store-head__sub num' }, entries.length ? storeCount(entries.length - picked, picked) : 'Nothing on the list'),
       ),
       h(
         'button',
@@ -75,7 +75,7 @@ export function renderInStore(ctx) {
             'div',
             { class: 'store-current__head' },
             h('h3', {}, plan.current.label),
-            h('span', { class: 'num' }, `${plan.current.picked} of ${plan.current.total}`),
+            h('span', { class: 'num' }, `${plan.current.left} left`),
           ),
           h('ul', { class: 'store-current__rows' }, rows(plan.current)),
         )

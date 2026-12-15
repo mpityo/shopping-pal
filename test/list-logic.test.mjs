@@ -145,7 +145,7 @@ test('with everything picked up there is no current group', () => {
 
 test('the Start Shopping card counts items, aisles, deals and picked', () => {
   const summary = listSummary(entries, new Set(['milk']));
-  assert.deepEqual(summary, { count: 6, aisles: 4, onDeal: 1, picked: 1 });
+  assert.deepEqual(summary, { count: 6, aisles: 4, left: 5, aislesLeft: 4, onDeal: 1, picked: 1 });
   assert.equal(listSummary([{ id: 'x', note: 'BOGO at Publix' }]).onDeal, 1);
 });
 

@@ -98,6 +98,8 @@ export function listSummary(entries, dealIds = new Set()) {
   return {
     count: entries.length,
     aisles: new Set(entries.map((e) => e.dept || 'other')).size,
+    left: entries.filter((e) => !e.checked).length,
+    aislesLeft: new Set(entries.filter((e) => !e.checked).map((e) => e.dept || 'other')).size,
     onDeal: entries.filter((e) => dealIds.has(e.id) || /bogo/i.test(e.note || '')).length,
     picked: entries.filter((e) => e.checked).length,
   };
@@ -199,4 +201,51 @@ export function dealSummary(matches, onList) {
   const ids = [...new Set(matches.map((m) => m.item.id))];
   const already = ids.filter((id) => onList.has(id));
   return { count: ids.length, onList: already.length, toAdd: ids.filter((id) => !onList.has(id)) };
+}
+
+/**
+ * Type-ahead order (spec 09). An exact name comes first; then things you buy
+ * that match well (a word starts with what's typed), most bought first; then
+ * the rest by how well they match. So "mil" offers Milk before Mildew remover.
+ * `score(item)` is the text score (0 = no match, 200+ = the exact name, 100+ =
+ * a word starts with it); `stats` is insights.itemStats(trips).
+ */
+export const EXACT_SCORE = 200;
+export const GOOD_SCORE = 100;
+
+export function rankSearch(items, score, stats = new Map(), limit = 6) {
+  return items
+    .map((item, i) => {
+      const text = score(item);
+      const count = stats.get(item.id)?.count ?? 0;
+      const tier = text >= EXACT_SCORE ? 3 : text >= GOOD_SCORE && count ? 2 : 1;
+      return { item, i, text, count, tier };
+    })
+    .filter((r) => r.text > 0)
+    .sort((a, b) => b.tier - a.tier || b.text - a.text || b.count - a.count || a.i - b.i)
+    .slice(0, limit)
+    .map((r) => r.item);
+}
+
+/**
+ * Buy Again chips (spec 09): items due again by your own trips, not on the
+ * list and not archived, most overdue first. `due` is insights.dueItems().
+ */
+export function buyAgainPicks(due, items, limit = 6) {
+  const live = new Map(items.filter((i) => !i.archived).map((i) => [i.id, i]));
+  return due
+    .map((s) => live.get(s.id))
+    .filter(Boolean)
+    .slice(0, limit);
+}
+
+/** The List's group head count (spec 09): what's left, or Done. */
+export function leftLabel(group) {
+  return group.left ? String(group.left) : 'Done';
+}
+
+/** In-store header (spec 09): "7 left · 3 picked up". */
+export function storeCount(left, picked) {
+  if (!left) return `All ${plural(picked, 'item')} picked up`;
+  return picked ? `${left} left · ${picked} picked up` : `${plural(left, 'item')} to get`;
 }

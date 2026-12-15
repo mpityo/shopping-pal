@@ -1,4 +1,4 @@
-import { h, matchScore, modal, toast, pluralize } from '../util.js';
+import { h, addedToast, matchScore, modal, toast, pluralize } from '../util.js';
 import { pageHead } from './frame.js';
 import * as store from '../store.js';
 import { allDeals, matchDealsToCatalog, strongMatches, feedAgeDays, isStale } from '../deals-data.js';
@@ -102,7 +102,7 @@ function matchRow(m, onList) {
       name: m.item.name,
       onAdd: () => {
         store.addToList(m.item.id, { note: BOGO_NOTE });
-        toast(`Added ${m.item.name}`, { action: 'Undo', onAction: () => store.removeFromList(m.item.id) });
+        addedToast(m.item.name, () => store.removeFromList(m.item.id));
       },
     }),
     trailing: h(
@@ -452,7 +452,7 @@ function addAsNewItem(ctx, deal) {
           if (picked) store.updateItem(id, { deptSet: true });
           store.addToList(id, { note: BOGO_NOTE });
           dialog.close();
-          toast(`Added ${label}`);
+          addedToast(label, () => store.removeFromList(id));
           ctx.rerender();
         },
       },

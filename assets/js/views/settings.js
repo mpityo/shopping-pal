@@ -113,8 +113,8 @@ function householdCard(ctx) {
       'p',
       { class: 'page-note' },
       unnamed
-        ? 'Name the placeholders. Items like bagels, snacks and cereal are tagged per person, and the tags follow the names.'
-        : 'Items can be for one person. The List can sort by person, and the item sheet shows who it’s for.',
+        ? 'Name the placeholders; items tagged for them follow the names.'
+        : 'Items can be for one person, and the List can sort by who.',
     ),
     h(
       'ul',
@@ -171,7 +171,7 @@ function receiptWords(ctx) {
   return h(
     'div',
     {},
-    h('p', { class: 'page-note' }, 'What receipt wording has been taught to mean. Forget one and the next receipt asks again.'),
+    h('p', { class: 'page-note' }, 'Receipt wording you’ve taught it. Forget one to be asked again.'),
     entries.length
       ? h(
           'ul',
@@ -239,7 +239,7 @@ function assistCard(ctx, state) {
     }
     if (!ai.looksLikeKey(value)) {
       status.textContent =
-        'That does not look like an Anthropic key. They start with sk-ant-. (A GitHub token goes in the Shared list card above.)';
+        'That isn’t an Anthropic key. They start with sk-ant-.';
       return;
     }
     const previous = ai.getKey();
@@ -276,20 +276,20 @@ function assistCard(ctx, state) {
       h(
         'p',
         { class: 'dept-note', style: { marginBottom: '0.75rem' } },
-        'Three jobs, all of them things arithmetic cannot do: reading receipt abbreviations like “GV SHRD MOZZ”, guessing the aisle for an item the catalog has never seen, and writing the short read on the Trends tab. Every number the app shows is still calculated by the app: Claude is never asked to count, because it would be worse at it.',
+        'Reads receipt shorthand, guesses aisles and writes the Trends summary. Never the math.',
       ),
       configured
         ? h(
             'div',
             { class: 'notice' },
             h('strong', {}, 'A key is saved in this browser'),
-            'It is stored on its own, outside the app data, so it is never written to the shared list and never included in an exported backup. Every other phone in the house needs its own.',
+            'Kept on this phone only, never shared or backed up.',
           )
         : h(
             'div',
             { class: 'notice' },
             h('strong', {}, 'Optional, and off until you add a key'),
-            'Without one the app works exactly as it does now: the fuzzy matcher still matches receipts, new items still default to a department, and the Trends numbers are unchanged. Get a key from console.anthropic.com. It is billed to your account, not through this app.',
+            'Everything works without one. Keys come from console.anthropic.com and bill your account.',
           ),
       h(
         'div',
@@ -335,14 +335,14 @@ function assistCard(ctx, state) {
           'aiMatch',
           state.prefs.aiMatch !== false,
           'Match receipt lines',
-          `Sends the lines the app could not match, plus your catalog names, to ${ai.MODELS.match}. Prices, totals and the receipt file stay on this device.`,
+          `Sends unmatched lines and item names to ${ai.MODELS.match}; prices stay here.`,
         ),
         toggleRow(
           ctx,
           'aiDept',
           state.prefs.aiDept !== false,
           'Suggest the aisle for new items',
-          `Sends just the item name to ${ai.MODELS.department} and preselects a department. You can always change it.`,
+          `Sends just the item name to ${ai.MODELS.department}.`,
         ),
       ),
     configured &&
@@ -353,7 +353,7 @@ function assistCard(ctx, state) {
           'p',
           { class: 'dept-note' },
           used.calls
-            ? `${pluralize(used.calls, 'request')} since ${used.since ?? 'setup'} · ${used.inputTokens.toLocaleString()} in, ${used.outputTokens.toLocaleString()} out · roughly ${formatMoney(spent)} at list prices. That is this app's own tally and an estimate. Your console has the real figure.`
+            ? `${pluralize(used.calls, 'request')} since ${used.since ?? 'setup'} · about ${formatMoney(spent)}, an estimate`
             : 'Nothing spent yet.',
         ),
         used.calls
@@ -445,7 +445,7 @@ function aisleEditor(ctx, depts) {
       h(
         'p',
         { class: 'dept-note', style: { marginBottom: '0.75rem' } },
-        'The order below is the order the list is grouped in while you shop. Walmart publishes no per-store aisle data, so this starts from a typical Neighborhood Market layout. Walk your store once and correct the aisle numbers here.',
+        'The List follows this order. It’s a typical layout, so fix it as you walk the store.',
       ),
     ),
     h(
@@ -529,8 +529,8 @@ function dataCard(ctx, state) {
         { class: 'notice' },
         h('strong', {}, shared ? 'Saved on this phone and in the shared list' : 'Everything lives in this browser'),
         shared
-          ? `${pluralize(itemCount, 'catalog item')}, ${pluralize(Object.keys(state.list).length, 'item')} on the list and ${pluralize(tripCount, 'recorded trip')} are kept on this phone and, encrypted, in the shared list. Export now and then as a backup.`
-          : `${pluralize(itemCount, 'catalog item')}, ${pluralize(Object.keys(state.list).length, 'item')} on the list and ${pluralize(tripCount, 'recorded trip')} are stored in this browser's local storage. Nothing is uploaded anywhere. To use the same history on another phone, export here and import there. And export now and then as a backup.`,
+          ? `${pluralize(itemCount, 'item')}, ${pluralize(tripCount, 'trip')}, on this phone and in the shared list.`
+          : `${pluralize(itemCount, 'item')}, ${pluralize(tripCount, 'trip')}, on this phone only. Export to move or keep a copy.`,
       ),
       h(
         'div',
@@ -707,27 +707,27 @@ function aboutCard() {
         { style: { margin: 0 } },
         about(
           'Your catalog',
-          'Transcribed from the Notes list. Every edit you make is layered on top, so site updates never overwrite your changes.',
+          'From the Notes list, with your edits on top.',
         ),
         about(
           'Publix BOGOs',
-          'A scheduled GitHub Action fetches the weekly ad and commits it to data/bogos.json; the page reads that file. Publix blocks cross-origin browser requests, so it cannot be fetched live from the page. If the fetch fails the page says so and you can enter deals by hand.',
+          'Fetched weekly from the Publix ad. If it fails, add deals by hand.',
         ),
         about(
           'Aisle layout',
-          'A typical Walmart Neighborhood Market department order, editable above. Walmart has no public per-store aisle API, so this is a sensible default rather than live store data.',
+          'A typical layout, not your store’s real one. Edit it in Store Route.',
         ),
         about(
           'Trends',
-          'Computed entirely from the trips you finish in the app. No trips, no numbers. Nothing here is estimated or filled in for you.',
+          'Counted from the trips you finish. Nothing is estimated.',
         ),
         about(
           'Claude',
-          'Off unless a key is added above, and even then only three things: reading receipt abbreviations, guessing an aisle for an unfamiliar item, and writing the short read on Trends. It is never asked to calculate anything. Every figure in the app comes from the trips you recorded. Receipt files, photos, prices and totals never leave this device; only item names and your catalog names are sent.',
+          'Off without a key. Only item names are ever sent.',
         ),
         about(
           'The shared list',
-          'One encrypted file in this repo, locked with a 256-bit key the app generates. Encryption and decryption happen in your browser; the key travels only in the fragment of the invite link, which browsers never send to a server. Nobody without the link can read the file, and nobody can guess their way in.',
+          'Encrypted on the phone. Only the invite link opens it.',
         ),
       ),
     ),

@@ -1,4 +1,4 @@
-import { h, toast } from '../util.js';
+import { h, addedToast, toast } from '../util.js';
 import * as store from '../store.js';
 import { openSheet, confirmSheet } from './sheet.js';
 import { dealsByItem, dealTag, dealLine } from './deal-info.js';
@@ -202,7 +202,7 @@ function body(ctx, id, mode, close) {
               disabled: onList,
               onClick: () => {
                 store.addToList(id);
-                toast(`Added ${item.name}`, { action: 'Undo', onAction: () => store.removeFromList(id) });
+                addedToast(item.name, () => store.removeFromList(id));
               },
             },
             onList ? 'On List' : 'Add to List',
