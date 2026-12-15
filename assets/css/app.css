@@ -3365,11 +3365,16 @@ body.is-edge-swiping:has(#save-banner:not([hidden])) #app {
 }
 
 /* Import a Receipt (spec 14): upload first, pasting folded away */
-.receipt-pick {
-  display: inline-flex;
+/* .field label would make this small and left-aligned, so match .btn here. */
+.field .receipt-pick {
+  display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
+  min-height: 44px;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
   margin-bottom: 0.5rem;
   cursor: pointer;
 }
@@ -3389,4 +3394,21 @@ body.is-edge-swiping:has(#save-banner:not([hidden])) #app {
   min-height: 44px;
   display: flex;
   align-items: center;
+  gap: 0.4rem;
+  list-style: none;
+}
+
+.receipt-paste summary::-webkit-details-marker {
+  display: none;
+}
+
+.receipt-paste summary::before {
+  content: '›';
+  display: inline-block;
+  width: 1ch;
+  transition: transform 0.15s ease;
+}
+
+.receipt-paste[open] summary::before {
+  transform: rotate(90deg);
 }
