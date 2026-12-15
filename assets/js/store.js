@@ -7,6 +7,7 @@
  */
 import { CATALOG, DEFAULT_PEOPLE } from './data/catalog.js';
 import { DEPARTMENTS } from './data/departments.js';
+import * as S from './stores.js';
 import { normalize, localDate } from './util.js';
 
 const KEY = 'shopping-pal.v1';
@@ -26,7 +27,11 @@ const defaultState = () => ({
   customs: [],
   /** seed ids the user removed from the catalog */
   archived: [],
-  /** id -> { aisle?, name?, order? } */
+  /**
+   * id -> { aisle?, name?, order? }. Also holds the stores and their own
+   * routes since spec 10: '@store:<id>' and '<storeId>/<deptId>' keys
+   * (see stores.js), so they sync with no new record kind.
+   */
   deptOverrides: {},
   /** completed shopping trips, oldest first */
   trips: [],
@@ -62,6 +67,8 @@ const defaultState = () => ({
     suggestionsOpen: false,
     theme: 'auto',
     lastSeenDeals: null,
+    /** The store this phone is shopping (spec 10). Per phone: one of you can be at Publix, the other at Walmart. */
+    storeId: S.HOME_STORE.id,
     /** In-store mode is open on this phone (spec 06): reopening the app goes back to it. */
     inStore: false,
     /** The ad whose "regulars are BOGO" row was dismissed on the List. */
@@ -148,9 +155,64 @@ export function itemById(id) {
   return items().find((i) => i.id === id) ?? null;
 }
 
-export function departments() {
-  return DEPARTMENTS.map((d) => ({ ...d, ...(state.deptOverrides[d.id] || {}) }))
-    .sort((a, b) => a.order - b.order);
+/** Departments in the walking order of a store, the current one by default (spec 10). */
+export function departments(storeId = currentStoreId()) {
+  return S.storeDepartments(DEPARTMENTS, state.deptOverrides, storeId);
+}
+
+// ── Stores (spec 10) ─────────────────────────────────────────────────────
+
+export function stores() {
+  return S.listStores(state.deptOverrides);
+}
+
+export function currentStoreId() {
+  const id = state.prefs.storeId;
+  return stores().some((s) => s.id === id) ? id : S.HOME_STORE.id;
+}
+
+export function currentStore() {
+  return S.findStore(state.deptOverrides, currentStoreId());
+}
+
+export function setCurrentStore(id) {
+  if (!stores().some((s) => s.id === id)) return;
+  state.prefs = { ...state.prefs, storeId: id };
+  emit();
+}
+
+/** Adds a store and makes it this phone's. Returns its id. */
+export function addStore({ name, place = '', lat = null, lng = null }) {
+  const clean = String(name ?? '').trim();
+  if (!clean) return null;
+  const id = S.newStoreId(clean);
+  const record = { name: clean, at: Date.now() };
+  if (place.trim()) record.place = place.trim();
+  if (lat != null && lng != null) Object.assign(record, { lat, lng });
+  state.deptOverrides[S.storeKey(id)] = record;
+  state.prefs = { ...state.prefs, storeId: id };
+  emit();
+  return id;
+}
+
+/** Rename a store, or save where it is ({ lat, lng }); null clears a field. */
+export function updateStore(id, patch) {
+  const key = S.storeKey(id);
+  const before = state.deptOverrides[key] ?? (id === S.HOME_STORE.id ? {} : null);
+  if (!before) return;
+  const next = { ...before, ...patch };
+  for (const [k, v] of Object.entries(next)) if (v == null || v === '') delete next[k];
+  state.deptOverrides[key] = next;
+  emit();
+}
+
+/** Forget a store and its route. The Walmart store holds the original route, so it stays. */
+export function removeStore(id) {
+  if (id === S.HOME_STORE.id) return;
+  delete state.deptOverrides[S.storeKey(id)];
+  for (const k of S.routeKeys(state.deptOverrides, id)) delete state.deptOverrides[k];
+  if (state.prefs.storeId === id) state.prefs = { ...state.prefs, storeId: S.HOME_STORE.id };
+  emit();
 }
 
 /** Items currently on the shopping list, in the order the store is walked. */
@@ -596,16 +658,17 @@ export function toggleFavorite(id) {
   updateItem(id, { favorite: !item.favorite });
 }
 
-export function setDepartment(deptId, patch) {
-  state.deptOverrides[deptId] = {
-    ...(state.deptOverrides[deptId] || {}),
-    ...patch,
-  };
+/** A name is shared by every store; an aisle sign or a place in the walk is the store's (spec 10). */
+export function setDepartment(deptId, patch, storeId = currentStoreId()) {
+  for (const [key, part] of S.departmentWrites(storeId, deptId, patch)) {
+    state.deptOverrides[key] = { ...(state.deptOverrides[key] || {}), ...part };
+  }
   emit();
 }
 
-export function resetDepartments() {
-  state.deptOverrides = {};
+/** Back to the default route for one store. Other stores, and the stores themselves, stay. */
+export function resetDepartments(storeId = currentStoreId()) {
+  for (const k of S.routeKeys(state.deptOverrides, storeId)) delete state.deptOverrides[k];
   emit();
 }
 

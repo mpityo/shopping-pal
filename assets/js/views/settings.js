@@ -8,6 +8,8 @@ import * as ai from '../ai.js';
 import { formatMoney } from '../receipts.js';
 import { formatLongDate } from '../insights.js';
 import { confirmSheet } from './sheet.js';
+import { addStoreSheet, editStoreSheet } from './store-picker.js';
+import { HOME_STORE, storeShort } from '../stores.js';
 
 /**
  * Settings (spec 07): a sheet with an inset list, each row opening its own
@@ -16,7 +18,7 @@ import { confirmSheet } from './sheet.js';
 const PAGES = [
   { id: 'household', title: 'Household', value: () => pluralize(store.people().length, 'person', 'people'), draw: (ctx) => householdCard(ctx) },
   { id: 'shared', title: 'Shared List', value: () => sharedValue(), draw: (ctx) => sharingCard(ctx) },
-  { id: 'route', title: 'Store Route', value: () => 'Walmart Neighborhood', draw: (ctx) => aisleEditor(ctx, store.departments()) },
+  { id: 'route', title: 'Stores', value: () => storeShort(store.currentStore()), draw: (ctx) => [storesCard(ctx), aisleEditor(ctx, store.departments())] },
   { id: 'words', title: 'Receipt Words', value: () => String(Object.keys(store.getState().aliases).length), draw: (ctx) => receiptWords(ctx) },
   { id: 'assistant', title: 'Assistant', value: () => (ai.hasKey() ? 'On' : 'Off'), draw: (ctx, state) => assistCard(ctx, state) },
   { id: 'backup', title: 'Backup & Restore', value: () => '', draw: (ctx, state) => [dataCard(ctx, state), archivedCard(ctx, state)] },
@@ -400,6 +402,53 @@ function toggleRow(ctx, pref, checked, label, description) {
 
 // ── Aisle editor ─────────────────────────────────────────────────────────
 
+// ── Stores (spec 10) ─────────────────────────────────────────────────────
+
+function storesCard(ctx) {
+  const currentId = store.currentStoreId();
+  return h(
+    'div',
+    {},
+    h('p', { class: 'page-note' }, 'Each store keeps its own aisle order. The one you’re shopping is checked.'),
+    h(
+      'ul',
+      { class: 'ios-group' },
+      store.stores().map((s) =>
+        h(
+          'li',
+          { class: 'ios-row store-row' },
+          h(
+            'button',
+            {
+              class: 'store-row__pick',
+              type: 'button',
+              'aria-pressed': String(s.id === currentId),
+              onClick: () => store.setCurrentStore(s.id),
+            },
+            h('span', { class: 'store-row__check', 'aria-hidden': 'true' }, s.id === currentId ? '✓' : ''),
+            h(
+              'span',
+              { class: 'ios-row__main' },
+              h('span', { class: 'ios-row__title' }, s.name),
+              h('span', { class: 'ios-row__sub' }, [s.place, s.lat != null ? 'Found by location' : 'No location'].filter(Boolean).join(' · ')),
+            ),
+          ),
+          h(
+            'button',
+            { class: 'link-btn store-row__edit', type: 'button', 'aria-label': `Edit ${s.name}`, onClick: () => editStoreSheet(ctx, s.id) },
+            'Edit',
+          ),
+        ),
+      ),
+      h(
+        'li',
+        {},
+        h('button', { class: 'ios-row ios-row--button', type: 'button', onClick: () => addStoreSheet(ctx) }, 'Add a Store'),
+      ),
+    ),
+  );
+}
+
 function aisleEditor(ctx, depts) {
   function move(index, delta) {
     const target = index + delta;
@@ -416,7 +465,7 @@ function aisleEditor(ctx, depts) {
     h(
       'div',
       { class: 'card__head' },
-      h('h3', {}, 'Shopping route'),
+      h('h3', {}, `Route at ${storeShort(store.currentStore())}`),
       h('span', { class: 'spacer' }),
       h(
         'button',
@@ -425,7 +474,10 @@ function aisleEditor(ctx, depts) {
           onClick: async () => {
             const yes = await confirmSheet({
               title: 'Reset the route?',
-              message: 'Every aisle name and number goes back to the default layout.',
+              message:
+                store.currentStoreId() === HOME_STORE.id
+                  ? 'Every aisle name and number goes back to the default layout.'
+                  : `${storeShort(store.currentStore())} goes back to the default aisle order.`,
               yes: 'Reset',
               no: 'Cancel',
               danger: true,
@@ -445,7 +497,9 @@ function aisleEditor(ctx, depts) {
       h(
         'p',
         { class: 'dept-note', style: { marginBottom: '0.75rem' } },
-        'The List follows this order. It’s a typical layout, so fix it as you walk the store.',
+        store.currentStoreId() === HOME_STORE.id
+          ? 'A typical layout, not checked against this store. Fix it as you walk it.'
+          : 'Starts from a typical layout. Fix it as you walk the store.',
       ),
     ),
     h(
@@ -715,7 +769,7 @@ function aboutCard() {
         ),
         about(
           'Aisle layout',
-          'A typical layout, not your store’s real one. Edit it in Store Route.',
+          'A typical layout for each store, not checked against the real one. Edit it in Stores.',
         ),
         about(
           'Trends',
