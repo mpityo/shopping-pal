@@ -23,6 +23,8 @@ Bigger in-store rows (60 pt), one clear button in search, quiet Items rows (no "
 - A row the other phone adds fades from a pale accent to nothing over a second, once. It never slides or reorders the list. A first sync (more than three at once) stays still.
 - Left out, as the review says: confetti, number tickers, parallax, animated empty states.
 
+- The red Remove button behind a row is hidden until the row moves, so no red tint shows at a group's rounded corners at rest. It shows as soon as a swipe starts and goes after the row has slid back.
+
 ## Copy
 
 - Every toast stays the same four seconds, Undo or not.

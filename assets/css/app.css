@@ -2284,6 +2284,11 @@ body.in-sheet main {
   background: #ff3b30;
   color: #fff;
   font-weight: 500;
+  visibility: hidden;
+}
+
+.lrow.is-moved .lrow__remove {
+  visibility: visible;
 }
 
 .lrow__slide {
