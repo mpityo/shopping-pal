@@ -45,14 +45,14 @@ const entries = [
 const ctx = { departments, sections, people };
 const shape = (groups) => groups.map((g) => [g.key, g.label, g.items.map((i) => i.id), g.picked, g.left]);
 
-test('the four sorts keep the old groupBy values, and an unknown value falls back to Aisle', () => {
+test('the sorts keep the old groupBy values (plus Newest First), and an unknown value falls back to Aisle', () => {
   assert.deepEqual(
     SORTS.map(([k]) => k),
-    ['dept', 'section', 'person', 'none'],
+    ['dept', 'section', 'person', 'none', 'recent'],
   );
   assert.deepEqual(
     SORTS.map(([, label]) => label),
-    ['Aisle', 'Section', 'Person', 'A to Z'],
+    ['Aisle', 'Section', 'Person', 'A to Z', 'Newest First'],
   );
   assert.equal(sortKey('person'), 'person');
   assert.equal(sortKey('nonsense'), 'dept');

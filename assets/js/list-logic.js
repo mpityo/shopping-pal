@@ -10,13 +10,29 @@ export const SORTS = [
   ['section', 'Section'],
   ['person', 'Person'],
   ['none', 'A to Z'],
+  ['recent', 'Newest First'],
 ];
+
+/** Spec 22: these show the whole list as one card, with no headers. */
+export const FLAT_SORTS = new Set(['none', 'recent']);
 
 export function sortKey(value) {
   return SORTS.some(([key]) => key === value) ? value : 'dept';
 }
 
+/** The words on the List's sort button: "Sorted by Aisle", "Sorted A to Z", "Newest First". */
+export function sortButtonLabel(value) {
+  const sort = sortKey(value);
+  const label = SORTS.find(([key]) => key === sort)[1];
+  if (sort === 'recent') return label;
+  if (sort === 'none') return `Sorted ${label}`;
+  return `Sorted by ${label}`;
+}
+
 const byName = (a, b) => String(a.name).localeCompare(String(b.name));
+/** Newest added first; ties (and entries from before addedAt) A to Z. */
+const byNewest = (a, b) => (Number(b.addedAt) || 0) - (Number(a.addedAt) || 0) || byName(a, b);
+const orderFor = (sort) => (sort === 'recent' ? byNewest : byName);
 
 /**
  * Group list entries for a sort.
@@ -25,8 +41,10 @@ const byName = (a, b) => String(a.name).localeCompare(String(b.name));
  *   section: by the Notes section, in catalog order (`sections`), new ones last
  *   person:  by who it's for, in household order, with Everyone last
  *   none:    one group, A to Z
+ *   recent:  one group, newest added first (spec 22)
  *
- * Returns [{ key, label, items, total, picked, left }], items A to Z.
+ * Returns [{ key, label, items, total, picked, left }], items A to Z
+ * (newest first for `recent`).
  */
 export function groupEntries(entries, sort, { departments = [], sections = [], people = [] } = {}) {
   sort = sortKey(sort);
@@ -58,22 +76,26 @@ export function groupEntries(entries, sort, { departments = [], sections = [], p
         add('everyone', 'Everyone', 1000, entry);
       }
     } else {
-      add('all', 'All Items', 0, entry);
+      add('all', sort === 'recent' ? 'Newest First' : 'All Items', 0, entry);
     }
   }
 
   return [...buckets.values()]
     .sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label))
     .map(({ key, label, items }) => {
-      const sorted = [...items].sort(byName);
+      const sorted = [...items].sort(orderFor(sort));
       const picked = sorted.filter((e) => e.checked).length;
       return { key, label, items: sorted, total: sorted.length, picked, left: sorted.length - picked };
     });
 }
 
-/** Unchecked first, checked after, each A to Z, so the next thing to get is at the top. */
-export function shoppingOrder(items) {
-  return [...items].sort((a, b) => Number(Boolean(a.checked)) - Number(Boolean(b.checked)) || byName(a, b));
+/**
+ * Unchecked first, checked after, each A to Z (newest first for the
+ * `recent` sort), so the next thing to get is at the top.
+ */
+export function shoppingOrder(items, sort) {
+  const order = orderFor(sort);
+  return [...items].sort((a, b) => Number(Boolean(a.checked)) - Number(Boolean(b.checked)) || order(a, b));
 }
 
 /**
@@ -83,8 +105,8 @@ export function shoppingOrder(items) {
  *   done:    groups with nothing left, folded into a line each
  * Each group's items are in shopping order.
  */
-export function inStorePlan(groups) {
-  const ordered = groups.map((g) => ({ ...g, items: shoppingOrder(g.items) }));
+export function inStorePlan(groups, sort) {
+  const ordered = groups.map((g) => ({ ...g, items: shoppingOrder(g.items, sort) }));
   const current = ordered.find((g) => g.left > 0) ?? null;
   return {
     current,

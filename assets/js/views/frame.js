@@ -4,7 +4,7 @@ import { h } from '../util.js';
  * A tab's large title, with the round profile button that opens Settings.
  * Settings itself gets a Done button in its place.
  */
-export function pageHead(ctx, title, sub = '', { done = false, actions = [] } = {}) {
+export function pageHead(ctx, title, sub = '', { done = false, actions = [], eyebrow = '' } = {}) {
   const button = done
     ? h(
         'button',
@@ -25,7 +25,13 @@ export function pageHead(ctx, title, sub = '', { done = false, actions = [] } = 
   return h(
     'div',
     { class: 'page-head' },
-    h('div', { class: 'page-head__row' }, h('h2', {}, title), h('div', { class: 'page-head__btns' }, actions, button)),
+    h(
+      'div',
+      { class: 'page-head__row' },
+      // Spec 22: a quiet line over the serif title (the List shows today's date).
+      h('div', { class: 'page-head__titles' }, eyebrow ? h('p', { class: 'page-head__eyebrow' }, eyebrow) : null, h('h2', {}, title)),
+      h('div', { class: 'page-head__btns' }, actions, button),
+    ),
     sub ? h('p', {}, sub) : null,
   );
 }

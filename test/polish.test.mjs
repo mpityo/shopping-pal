@@ -29,7 +29,7 @@ test('the check-off holds about half a second, then slides in about 250 ms', () 
 test('checked rows leave their aisle for one Picked Up fold, folded by default', () => {
   const list = read('assets/js/views/list.js');
   assert.match(list, /const open = entries\.filter\(\(e\) => !e\.checked\)/);
-  assert.match(list, /pickedFold\(picked, prefs\.pickedOpen, row\)/);
+  assert.match(list, /pickedFold\(picked, prefs\.pickedOpen, row(, sort)?\)/);
   assert.doesNotMatch(list, /Hide Picked Up/);
   assert.match(read('assets/js/store.js'), /pickedOpen: false/);
 });

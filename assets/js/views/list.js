@@ -5,6 +5,8 @@ import * as sync from '../sync.js';
 import { SECTIONS } from '../data/catalog.js';
 import {
   SORTS,
+  FLAT_SORTS,
+  sortButtonLabel,
   sortKey,
   groupEntries,
   shoppingOrder,
@@ -25,11 +27,16 @@ import { shouldOffer, markAsked, askForBadge } from '../badge.js';
 import { storeChip } from './store-picker.js';
 import { HOLD_MS, reducedMotion, rowPositions, flip } from '../motion.js';
 import { takeArrival } from '../presence.js';
+import { aisleLook, aisleIconSvg } from '../aisle-look.js';
 
 /**
  * The List (spec 06): the add box first, a card to start shopping, one row
  * for this week's deals, Sort, then the list in inset groups. Everything else
  * an item can have (quantity, who it's for, a note, its aisle) is on its sheet.
+ *
+ * Spec 22, the Market look: today's date over a serif title, a tomato card to
+ * start the shop, and each aisle as its own card in its own color. A to Z and
+ * Newest First show the whole list as one card with no headers.
  */
 export function renderList(ctx) {
   const state = store.getState();
@@ -47,11 +54,12 @@ export function renderList(ctx) {
   const picked = entries.filter((e) => e.checked);
   const groups = groupEntries(open, sort, groupContext());
   const row = (entry) => entryRow(ctx, entry, { deal: deals.get(entry.id), sort, swipe: true, dealsHere: here });
+  const flat = FLAT_SORTS.has(sort);
 
   return h(
     'div',
     { class: 'list-page' },
-    pageHead(ctx, 'List', '', { actions: [moreButton(ctx, entries)] }),
+    pageHead(ctx, 'List', '', { actions: [moreButton(ctx, entries)], eyebrow: todayLine() }),
     addBox(ctx, { id: 'quick-add', placement: 'top' }),
     headingOut(),
     whoCard(ctx),
@@ -59,33 +67,42 @@ export function renderList(ctx) {
     entries.length ? badgeOffer(ctx) : null,
     dealsRow(ctx, entries, allDeals),
     entries.length ? sortControl(sort) : null,
-    groups.map((g) =>
-      h(
+    groups.map((g) => {
+      const tone = sort === 'dept' ? aisleLook(g.key).tone : null;
+      return h(
         'section',
-        { class: 'lgroup' },
-        h(
-          'h3',
-          { class: 'lgroup__head' },
-          h('span', {}, g.label),
-          h(
-            'span',
-            { class: `lgroup__count num${g.left ? '' : ' is-done'}`, 'aria-label': g.left ? `${g.left} left` : 'All picked up' },
-            leftLabel(g),
-          ),
-        ),
-        h('ul', { class: 'ios-group lgroup__rows' }, shoppingOrder(g.items).map(row)),
-      ),
-    ),
-    pickedFold(picked, prefs.pickedOpen, row),
+        { class: `lgroup lgroup--card${flat ? ' lgroup--flat' : ''}${tone ? ` tone-${tone}` : ''}`, 'aria-label': flat ? g.label : null },
+        flat
+          ? null
+          : h(
+              'h3',
+              { class: 'lgroup__head' },
+              tone ? h('span', { class: 'lgroup__icon', html: aisleIconSvg(g.key) }) : null,
+              h('span', { class: 'lgroup__name' }, g.label),
+              h(
+                'span',
+                { class: `lgroup__count num${g.left ? '' : ' is-done'}`, 'aria-label': g.left ? `${g.left} left` : 'All picked up' },
+                leftLabel(g),
+              ),
+            ),
+        h('ul', { class: 'ios-group lgroup__rows' }, shoppingOrder(g.items, sort).map(row)),
+      );
+    }),
+    pickedFold(picked, prefs.pickedOpen, row, sort),
   );
 }
 
+/** "Tuesday, December 16" over the List's title (spec 22). */
+export function todayLine(now = new Date()) {
+  return now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+}
+
 /** "Picked Up · 3", folded until tapped; the choice sticks on this phone. */
-function pickedFold(picked, isOpen, row) {
+function pickedFold(picked, isOpen, row, sort) {
   if (!picked.length) return null;
   return h(
     'section',
-    { class: `lgroup picked${isOpen ? ' is-open' : ''}` },
+    { class: `lgroup lgroup--card picked${isOpen ? ' is-open' : ''}` },
     h(
       'button',
       {
@@ -98,7 +115,7 @@ function pickedFold(picked, isOpen, row) {
       h('span', { class: 'picked__count num' }, String(picked.length)),
       h('span', { class: 'chev', 'aria-hidden': 'true' }, isOpen ? '⌄' : '›'),
     ),
-    isOpen ? h('ul', { class: 'ios-group lgroup__rows' }, shoppingOrder(picked).map(row)) : null,
+    isOpen ? h('ul', { class: 'ios-group lgroup__rows' }, shoppingOrder(picked, sort).map(row)) : null,
   );
 }
 
@@ -113,7 +130,12 @@ function shopCard(ctx, entries, dealIds, dealsAt, here = true) {
   const storeName = store.currentStore()?.name;
   const s = listSummary(entries, dealIds, (note) => noteDealHere(note, storeName, here));
   if (!s.count) {
-    return h('div', { class: 'shop-card shop-card--empty' }, h('div', { class: 'shop-card__title' }, 'Nothing on the list'));
+    return h(
+      'div',
+      { class: 'shop-card shop-card--empty' },
+      cartIcon(),
+      h('div', { class: 'shop-card__text' }, h('div', { class: 'shop-card__title' }, 'Nothing on the list'), h('div', { class: 'shop-card__sub' }, 'Add something above to start.')),
+    );
   }
   // The store is a small chip (spec 10): tap it to shop another store's aisle order.
   const rest = [s.onDeal ? `${s.onDeal} on BOGO${dealsAt ? ` at ${dealsAt}` : ''}` : null, s.picked ? `${s.picked} picked up` : null]
@@ -130,6 +152,7 @@ function shopCard(ctx, entries, dealIds, dealsAt, here = true) {
   return h(
     'div',
     { class: 'shop-card' },
+    cartIcon(),
     h(
       'div',
       { class: 'shop-card__text' },
@@ -138,10 +161,18 @@ function shopCard(ctx, entries, dealIds, dealsAt, here = true) {
     ),
     h(
       'button',
-      { class: 'btn btn--primary shop-card__go', type: 'button', onClick: () => ctx.startShopping() },
-      'Start Shopping',
+      { class: 'btn btn--primary shop-card__go', type: 'button', 'aria-label': 'Start Shopping', onClick: () => ctx.startShopping() },
+      'Go',
     ),
   );
+}
+
+function cartIcon() {
+  return h('span', {
+    class: 'shop-card__icon',
+    'aria-hidden': 'true',
+    html: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2.2l2.3 10.4a1.5 1.5 0 0 0 1.5 1.1h7.9a1.5 1.5 0 0 0 1.4-1.1L20 8H6.2"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="16.5" cy="19.5" r="1.3"/></svg>',
+  });
 }
 
 // ── Who uses this phone (spec 13) ────────────────────────────────────────
@@ -293,21 +324,38 @@ function badgeOffer(ctx) {
 
 // ── Sort ─────────────────────────────────────────────────────────────────
 
+/**
+ * Spec 22: one button that says how the list is sorted; it opens the five
+ * choices. By Aisle, Section or Person show headers; A to Z and Newest First
+ * are the whole list in one card with none. The choice is kept on this phone.
+ */
 export function sortControl(sort) {
   return h(
     'div',
-    { class: 'seg', role: 'group', 'aria-label': 'Sort' },
-    SORTS.map(([value, label]) =>
-      h(
-        'button',
-        {
-          class: 'seg__btn',
-          type: 'button',
-          'aria-pressed': String(sort === value),
-          onClick: () => store.setPref('groupBy', value),
-        },
-        label,
-      ),
+    { class: 'sortbar' },
+    h(
+      'button',
+      {
+        class: 'sortbar__btn',
+        type: 'button',
+        'aria-label': `Sort: ${sortButtonLabel(sort)}`,
+        onClick: () =>
+          actionSheet(
+            SORTS.map(([value, label]) => ({
+              label: FLAT_SORTS.has(value) ? label : `By ${label}`,
+              current: sort === value,
+              onSelect: () => store.setPref('groupBy', value),
+            })),
+            { label: 'Sort' },
+          ),
+      },
+      h('span', {
+        class: 'sortbar__icon',
+        'aria-hidden': 'true',
+        html: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg>',
+      }),
+      h('span', {}, sortButtonLabel(sort)),
+      h('span', { class: 'chev', 'aria-hidden': 'true' }, '⌄'),
     ),
   );
 }
@@ -363,9 +411,13 @@ export function entryRow(ctx, entry, { deal = null, sort = 'dept', swipe = false
 
   if (onHold) attachHold(slide.querySelector('.lrow__main'), () => onHold(entry));
 
+  // Spec 22: the check takes the color of the item's aisle, under any sort.
   const row = h(
     'li',
-    { class: `lrow${entry.checked ? ' is-checked' : ''}${takeArrival(entry.id) ? ' is-arriving' : ''}`, 'data-id': entry.id },
+    {
+      class: `lrow tone-${aisleLook(entry.dept).tone}${entry.checked ? ' is-checked' : ''}${takeArrival(entry.id) ? ' is-arriving' : ''}`,
+      'data-id': entry.id,
+    },
     swipe
       ? h(
           'button',

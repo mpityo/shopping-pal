@@ -34,7 +34,7 @@ export function renderInStore(ctx) {
   const entries = store.listEntries();
   const deals = dealsByItem(ctx.deals);
   const picked = entries.filter((e) => e.checked).length;
-  const plan = inStorePlan(groupEntries(entries, sort, groupContext()));
+  const plan = inStorePlan(groupEntries(entries, sort, groupContext()), sort);
 
   // Deals count only at the store they're for (spec 19).
   const here = dealsHere(ctx);

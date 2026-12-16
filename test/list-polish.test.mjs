@@ -21,7 +21,7 @@ test('a checked row sinks to the bottom of its group, the rest stay A to Z', () 
   const [g] = groupEntries(entries, 'dept', { departments: [{ id: 'produce', name: 'Produce' }] });
   assert.deepEqual(shoppingOrder(g.items).map((e) => e.id), ['b', 'c', 'a']);
   // The List draws its groups in shopping order (spec 09).
-  assert.match(read('assets/js/views/list.js'), /shoppingOrder\(g\.items\)\.map/);
+  assert.match(read('assets/js/views/list.js'), /shoppingOrder\(g\.items(, sort)?\)\.map/);
 });
 
 test('counts say what is left', () => {
