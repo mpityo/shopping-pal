@@ -3735,6 +3735,10 @@ body.is-edge-swiping:has(#save-banner:not([hidden])) #app {
 }
 
 /* The large title: serif, with a quiet line above it on the List */
+.page-head {
+  padding-top: 0.5rem;
+}
+
 .page-head__titles {
   min-width: 0;
 }
