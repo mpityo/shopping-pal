@@ -1276,8 +1276,17 @@ main {
   padding-top: calc(env(safe-area-inset-top) + 0.5rem);
 }
 
-#status-banner + #save-banner,
-#status-banner + #save-banner + main {
+/* Whatever shows first clears the status bar; anything under it sits close.
+   (Both banners are always in the page, hidden or not, so this has to ask
+   which one shows: before, main never got the status bar's space and the
+   large title sat under the iPhone's status bar.) */
+#save-banner {
+  padding-top: calc(env(safe-area-inset-top) + 0.5rem);
+}
+
+#status-banner:not([hidden]) + #save-banner,
+#status-banner:not([hidden]) + #save-banner + main,
+#save-banner:not([hidden]) + main {
   padding-top: 0.5rem;
 }
 
@@ -1846,6 +1855,11 @@ body.in-sheet main {
 
 .ios-row--strong {
   font-weight: 600;
+}
+
+/* A row that opens another app or site is a real link (Open the Publix Ad). */
+.ios-row--link {
+  text-decoration: none;
 }
 
 .ios-row--danger {
@@ -2591,6 +2605,11 @@ body.in-store {
 body.in-store .tabbar,
 body.in-store #status-banner {
   display: none;
+}
+
+/* The status banner is hidden in the store, so main clears the status bar itself. */
+body.in-store #status-banner:not([hidden]) + #save-banner[hidden] + main {
+  padding-top: calc(env(safe-area-inset-top) + 0.75rem);
 }
 
 body.in-store #toast-host {
@@ -3605,4 +3624,35 @@ body.is-edge-swiping:has(#save-banner:not([hidden])) #app {
 .handoff__detail {
   font-size: 0.8rem;
   color: var(--ink-3);
+}
+
+/* =========================================================================
+   iPhone Home Screen app: a clear top edge.
+   The large title sat under the status bar (see the banners above), where
+   iOS draws a frosted layer that also reaches a little way past the bar and
+   softens whatever sits there, so it looked fuzzy. The page keeps a solid strip of its own colour behind the status bar (the
+   frost then blurs a flat colour, which shows nothing), and the title starts
+   lower, clear of the frost, about where a native large title sits.
+   ========================================================================= */
+@media (display-mode: standalone) {
+  html:not(.android) body::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: env(safe-area-inset-top);
+    background: var(--paper);
+    z-index: 35;
+    pointer-events: none;
+  }
+
+  html:not(.android) main {
+    padding-top: calc(env(safe-area-inset-top) + 1.25rem);
+  }
+
+  html:not(.android) #status-banner,
+  html:not(.android) #save-banner {
+    padding-top: calc(env(safe-area-inset-top) + 1rem);
+  }
 }

@@ -77,8 +77,10 @@ export function openSheet(build, { label = '', className = '' } = {}) {
 
 /**
  * An action sheet: a column of buttons and Cancel.
- *   actions: [{ label, onSelect, danger? }]
- * The action runs after the sheet has closed.
+ *   actions: [{ label, onSelect, danger? }] or [{ label, href }]
+ * An onSelect runs after the sheet has closed. An href is a real link, opened
+ * by the tap itself: after the sheet's history step the tap no longer counts,
+ * and iPhone and Android quietly block window.open (the old Open the Publix Ad).
  */
 export function actionSheet(actions, { label = 'Actions' } = {}) {
   return openSheet(
@@ -90,15 +92,28 @@ export function actionSheet(actions, { label = 'Actions' } = {}) {
           'div',
           { class: 'ios-group' },
           actions.filter(Boolean).map((a) =>
-            h(
-              'button',
-              {
-                class: `ios-row ios-row--button${a.danger ? ' ios-row--danger' : ''}`,
-                type: 'button',
-                onClick: () => close(a.onSelect),
-              },
-              a.label,
-            ),
+            a.href
+              ? h(
+                  'a',
+                  {
+                    class: 'ios-row ios-row--button ios-row--link',
+                    href: a.href,
+                    target: '_blank',
+                    rel: 'noopener',
+                    // The link opens from this tap; the sheet just closes behind it.
+                    onClick: () => setTimeout(() => close(), 0),
+                  },
+                  a.label,
+                )
+              : h(
+                  'button',
+                  {
+                    class: `ios-row ios-row--button${a.danger ? ' ios-row--danger' : ''}`,
+                    type: 'button',
+                    onClick: () => close(a.onSelect),
+                  },
+                  a.label,
+                ),
           ),
         ),
         h(

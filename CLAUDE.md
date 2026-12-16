@@ -19,7 +19,7 @@ The household grocery list, shared live between two phones: Matt's iPhone and an
 - Live sync: `worker/` (a Cloudflare Worker plus a Durable Object), `assets/js/live.js`, `records.js`, `crypto.js` and `config.js` (`LIVE_SYNC_URL`, now `https://sync.pinloaded.com`; the workers.dev address stays on for older copies). It deploys from `.github/workflows/deploy-sync.yml` using the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets on Matt's Pinload Cloudflare account. Spec 04 has the design.
 - `data/bogos.json` is updated by a bot ("chore:" commits from `refresh-bogos.yml`). Don't edit it by hand.
 
-## Status (Dec 15, 2026)
+## Status (Dec 16, 2026)
 
 - Done: specs 01 to 04 (tests, fixes, live sync, PR 10 and 11) and specs 05 to 07 (written, PR 12).
 - Done: spec 05, Cartload part 1 (name, red list icon, tokens, four tabs, Settings sheet, Android frame, copy pass), PR 13.
@@ -41,6 +41,8 @@ The household grocery list, shared live between two phones: Matt's iPhone and an
 - Done: spec 19, trip moments (PR 31): Finish asks nothing, saves the store on the trip and has Undo (`store.undoFinish`); the List tab and app icon badge (`setAppBadge`) count what's left once a shop starts (`badgeCount`); deals count only at the ad's store (`dealsAtStore`, `dealHere` in `views/deal-info.js`) and the deals row says "Publix · ends Tuesday"; a long press in store mode offers Move to This Aisle; "Matt is shopping. Add anything now." on the other phone from a `@shop/<phone>` key in `deptOverrides` (a 'd' record, ignored by stores).
 - Done: spec 20, polish (PR 32): the check-off holds 520 ms then rows slide by FLIP (`assets/js/motion.js`); checked rows on the List go to one Picked Up fold (`prefs.pickedOpen`); store mode crossfades with View Transitions; rows the other phone adds fade in once (`takeArrival` in `presence.js`); every toast is four seconds.
 - Done: spec 21, app icon badge on iPhone (PR 35): `assets/js/badge.js`; a one-time List offer and Settings › App Icon Badge ask for notification permission from a tap, only on an installed iPhone app. Cartload sends no notifications.
+- Fix (Dec 16): the large title no longer sits under the iPhone status bar. Both banners are always in the page, so the old `#status-banner + #save-banner + main` rule always won and main never got `env(safe-area-inset-top)`; the rules now ask which banner shows. On the iPhone Home Screen app (`display-mode: standalone`) a strip of `--paper` sits behind the status bar and the title starts 1.25rem below it, clear of iOS's frosted top edge.
+- Fix (Dec 16): Open the Publix Ad (Deals ⋯) did nothing: `window.open` ran after the sheet's history step, when the tap no longer counted. Action sheet rows can now be real links (`href`); `assets/js/publix-ad.js` gives the weekly ad page, or on Android an intent link to the Publix app (`com.publix.main`) with the page as fallback.
 - Design board (pass 1 and the approved pass 2): https://claude.ai/artifact/HWGnCsAKdfC8Md516Xk8Bw
 
 ## Next

@@ -7,6 +7,7 @@ import { adLine, dealSummary, plural, updatedOn } from '../list-logic.js';
 import { roundAdd } from './round-add.js';
 import { dealStore } from './deal-info.js';
 import { actionSheet, openSheet, confirmSheet } from './sheet.js';
+import { publixAdHref } from '../publix-ad.js';
 
 /**
  * Deals (spec 07, was BOGOs): what's on BOGO among the things you buy, with
@@ -220,10 +221,7 @@ function moreButton(ctx, state) {
             store.declinedDeals().length
               ? { label: `Matches Turned Down (${store.declinedDeals().length})`, onSelect: () => turnedDown() }
               : null,
-            {
-              label: 'Open the Publix Ad',
-              onSelect: () => window.open('https://www.publix.com/savings/weekly-ad', '_blank', 'noopener'),
-            },
+            { label: 'Open the Publix Ad', href: publixAdHref(navigator.userAgent) },
           ],
           { label: 'Deals' },
         ),
