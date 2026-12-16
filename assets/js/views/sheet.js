@@ -108,11 +108,14 @@ export function actionSheet(actions, { label = 'Actions' } = {}) {
               : h(
                   'button',
                   {
-                    class: `ios-row ios-row--button${a.danger ? ' ios-row--danger' : ''}`,
+                    class: `ios-row ios-row--button${a.danger ? ' ios-row--danger' : ''}${a.current ? ' is-current' : ''}`,
                     type: 'button',
+                    'aria-pressed': a.current == null ? null : String(Boolean(a.current)),
                     onClick: () => close(a.onSelect),
                   },
                   a.label,
+                  // Spec 22: the choice in use (the List's sort) carries a check.
+                  a.current ? h('span', { class: 'ios-row__check', 'aria-hidden': 'true' }, '✓') : null,
                 ),
           ),
         ),

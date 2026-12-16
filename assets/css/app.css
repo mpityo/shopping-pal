@@ -3656,3 +3656,344 @@ body.is-edge-swiping:has(#save-banner:not([hidden])) #app {
     padding-top: calc(env(safe-area-inset-top) + 1rem);
   }
 }
+
+/* =========================================================================
+   Spec 22 · the Market look
+   Warm paper, a serif title, a tomato card to start the shop, and each aisle
+   as its own card in its own color. These rules come last so they win over
+   the earlier ones; in-store mode keeps its dark rubber tokens (body.in-store).
+   ========================================================================= */
+:root {
+  --paper: #f6f1e8;
+  --surface: #fffdf8;
+  --surface-2: #ebe3d6;
+  --ink: #1f1b16;
+  --ink-2: #6b5f52;
+  --ink-3: #776a5c;
+  --line: rgba(60, 45, 30, 0.1);
+  --line-strong: rgba(60, 45, 30, 0.26);
+  --fill: rgba(120, 95, 60, 0.1);
+  --brand-tint: #f3e4dc;
+  --glass: rgba(255, 253, 248, 0.86);
+  --hairline: 0 0 0 1px rgba(60, 45, 30, 0.08);
+  --radius-lg: 22px;
+  --serif: ui-serif, "New York", "Iowan Old Style", Georgia, "Noto Serif", serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #16130f;
+    --surface: #221e18;
+    --surface-2: #2e2921;
+    --ink: #f3ede4;
+    --ink-2: #b8ac9e;
+    --ink-3: #a89c8e;
+    --line: rgba(255, 240, 220, 0.08);
+    --line-strong: rgba(255, 240, 220, 0.24);
+    --fill: rgba(255, 240, 220, 0.08);
+    --brand-tint: rgba(255, 118, 86, 0.16);
+    --glass: rgba(40, 35, 28, 0.9);
+    --hairline: 0 0 0 1px rgba(255, 240, 220, 0.08);
+  }
+}
+
+/* Aisle tones: --tone for the name and the check, --tone-tint behind the drawing */
+.tone-green { --tone: #2f7d4f; --tone-tint: #e3f0e6; }
+.tone-wheat { --tone: #94601c; --tone-tint: #f5ead8; }
+.tone-coral { --tone: #b2471f; --tone-tint: #f9e4da; }
+.tone-red { --tone: #b3261e; --tone-tint: #f8e0de; }
+.tone-blue { --tone: #2c6aa0; --tone-tint: #e1ecf6; }
+.tone-ice { --tone: #1f7a8c; --tone-tint: #dff0f3; }
+.tone-honey { --tone: #866400; --tone-tint: #f6eccb; }
+.tone-olive { --tone: #5f6b1f; --tone-tint: #ebedd9; }
+.tone-clay { --tone: #9c4a2e; --tone-tint: #f3e2da; }
+.tone-mustard { --tone: #8a5d00; --tone-tint: #f7ead0; }
+.tone-rust { --tone: #a3401b; --tone-tint: #f6e0d6; }
+.tone-plum { --tone: #7a3f86; --tone-tint: #efe2f2; }
+.tone-teal { --tone: #0f7466; --tone-tint: #dcefec; }
+.tone-slate { --tone: #4f5d6b; --tone-tint: #e6e9ec; }
+.tone-pink { --tone: #a3336b; --tone-tint: #f6e0ea; }
+.tone-gray { --tone: #6b6358; --tone-tint: #ece6dc; }
+
+@media (prefers-color-scheme: dark) {
+  .tone-green { --tone: #6fcf97; --tone-tint: #1f3327; }
+  .tone-wheat { --tone: #e0b26a; --tone-tint: #382c1a; }
+  .tone-coral { --tone: #f29a76; --tone-tint: #3a2219; }
+  .tone-red { --tone: #ff8a80; --tone-tint: #3b1d1b; }
+  .tone-blue { --tone: #86b8ea; --tone-tint: #1d2c3b; }
+  .tone-ice { --tone: #7fd0de; --tone-tint: #17303a; }
+  .tone-honey { --tone: #e6c35c; --tone-tint: #352d15; }
+  .tone-olive { --tone: #bccb6c; --tone-tint: #2a2e17; }
+  .tone-clay { --tone: #e59a7c; --tone-tint: #37221b; }
+  .tone-mustard { --tone: #f0b54a; --tone-tint: #3a2c12; }
+  .tone-rust { --tone: #f08c62; --tone-tint: #3a2116; }
+  .tone-plum { --tone: #d39be0; --tone-tint: #31213a; }
+  .tone-teal { --tone: #6fd3c3; --tone-tint: #173330; }
+  .tone-slate { --tone: #a9b7c6; --tone-tint: #252b31; }
+  .tone-pink { --tone: #f09ac3; --tone-tint: #3a1f2d; }
+  .tone-gray { --tone: #b9ad9e; --tone-tint: #2e2921; }
+}
+
+/* The large title: serif, with a quiet line above it on the List */
+.page-head {
+  padding-top: 0.5rem;
+}
+
+.page-head__titles {
+  min-width: 0;
+}
+
+.page-head h2 {
+  font-family: var(--serif);
+  font-size: 36px;
+  line-height: 42px;
+  letter-spacing: -0.01em;
+}
+
+.page-head .page-head__eyebrow {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.head-btn--more {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+/* Cards share one soft edge */
+.ios-group,
+.addbox__field,
+.who-card,
+.badge-offer,
+.heading-out {
+  box-shadow: var(--hairline);
+}
+
+.addbox__field {
+  height: 48px;
+  border-radius: 24px;
+  padding: 0 6px 0 16px;
+}
+
+.addbox__field:focus-within {
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+/* The card that starts a shop: tomato, with a cart and a Go button */
+.shop-card {
+  gap: 14px;
+  padding: 14px 14px 14px 16px;
+  margin-bottom: 1rem;
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.shop-card__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.shop-card__title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.shop-card__num {
+  font-size: 18px;
+}
+
+.shop-card__sub {
+  color: inherit;
+  opacity: 0.88;
+}
+
+.shop-card__go,
+.shop-card__go:hover {
+  min-width: 64px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--brand-strong);
+  font-weight: 700;
+}
+
+.shop-card--empty {
+  color: var(--on-brand);
+}
+
+@media (prefers-color-scheme: dark) {
+  .shop-card__go,
+  .shop-card__go:hover {
+    background: var(--on-brand);
+    color: #ffb19f;
+  }
+}
+
+/* Sort: one button that says how the list is sorted */
+.sortbar {
+  display: flex;
+  margin: 0 0 0.75rem;
+}
+
+.sortbar__btn {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px 0 10px;
+  border-radius: 18px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sortbar__icon {
+  display: grid;
+  color: var(--ink-2);
+}
+
+.sortbar__btn .chev {
+  font-size: 13px;
+  transform: translateY(-2px);
+}
+
+.ios-row__check {
+  margin-left: 8px;
+  font-weight: 700;
+}
+
+/* Each aisle is its own card: a drawing, the name in its color, the count */
+.lgroup--card {
+  margin: 0 0 14px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--hairline);
+  overflow: hidden;
+}
+
+.lgroup--card > .ios-group {
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.lgroup--card > .lgroup__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 16px 6px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--tone, var(--ink));
+}
+
+.lgroup__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.lgroup__icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  background: var(--tone-tint, var(--fill));
+  color: var(--tone, var(--ink-2));
+}
+
+.lgroup--card .lgroup__count {
+  font-size: 14px;
+}
+
+.lgroup--flat {
+  padding-top: 2px;
+}
+
+.lgroup--card .lrow__slide {
+  background: var(--surface);
+}
+
+/* The check takes the aisle's color on the List (not in the store's dark mode) */
+.list-page .lrow .check {
+  border-color: var(--tone, var(--line-strong));
+}
+
+.list-page .lrow .check:checked {
+  background: var(--tone, var(--brand));
+  border-color: var(--tone, var(--brand));
+}
+
+@media (prefers-color-scheme: dark) {
+  .list-page .lrow .check:checked::after {
+    border-color: var(--paper);
+  }
+}
+
+.lrow + .lrow .lrow__slide::before {
+  left: 54px;
+  height: 1px;
+}
+
+/* Picked Up: a quiet card at the end */
+.picked.lgroup--card {
+  background: transparent;
+  box-shadow: none;
+}
+
+.picked.is-open {
+  background: var(--surface);
+  box-shadow: var(--hairline);
+}
+
+.picked__toggle {
+  margin: 0;
+}
+
+/* The week's deals keep their yellow shelf-tag tint */
+.deals-row {
+  box-shadow: 0 0 0 1px rgba(150, 120, 0, 0.12);
+}
+
+/* Tab bar: warm glass; the tab you're on sits in a tomato tint */
+.tabbar__inner {
+  box-shadow: 0 0 0 1px rgba(60, 45, 30, 0.1), 0 10px 28px rgba(60, 45, 30, 0.16);
+}
+
+.tab[aria-current="page"] {
+  background: var(--brand-tint);
+  color: var(--brand-strong);
+}
+
+@media (prefers-color-scheme: dark) {
+  .tabbar__inner {
+    box-shadow: 0 0 0 1px rgba(255, 240, 220, 0.1), 0 10px 28px rgba(0, 0, 0, 0.5);
+  }
+
+  .tab[aria-current="page"] {
+    color: var(--brand);
+  }
+}
+
+.android .tabbar__inner {
+  box-shadow: 0 -1px 0 var(--line);
+}
+
+/* In the store the rubber surface stays as it was */
+body.in-store .ios-group,
+body.in-store .lgroup--card {
+  box-shadow: none;
+}

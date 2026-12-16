@@ -56,6 +56,7 @@ const SHELL = [
   'assets/js/motion.js',
   'assets/js/badge.js',
   'assets/js/publix-ad.js',
+  'assets/js/aisle-look.js',
   'assets/js/row-swipe.js',
   'assets/js/swipe-back.js',
   'assets/js/views/add-box.js',
