@@ -32,7 +32,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Publishes nothing, so it has no Pages environment and read-only access, and
+  # can run from a branch.
+  discover:
+    if: ${{ inputs.discover }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Read-only reconnaissance: reports what every candidate endpoint returns
+      # so the right one can be picked out of a single log, instead of one
+      # guess per CI round trip. Writes nothing and deploys nothing.
+      - name: Probe Publix endpoints
+        env:
+          PUBLIX_STORE_NUMBER: ${{ inputs.store || vars.PUBLIX_STORE_NUMBER || secrets.PUBLIX_STORE_NUMBER }}
+          PUBLIX_POSTAL_CODE: ${{ inputs.postal || vars.PUBLIX_POSTAL_CODE || secrets.PUBLIX_POSTAL_CODE }}
+          PUBLIC_POSTAL_CODE: ${{ vars.PUBLIC_POSTAL_CODE || secrets.PUBLIC_POSTAL_CODE }}
+        run: node scripts/fetch-publix-bogos.mjs --discover
+
   refresh:
+    if: ${{ !inputs.discover }}
     runs-on: ubuntu-latest
     # This job publishes the site itself (see the deploy step below), so it has
     # to declare the Pages environment.
@@ -63,22 +88,10 @@ jobs:
             echo "::warning title=No postal code visible::The weekly-ad BOGOs will be skipped. Add a repository variable named PUBLIX_POSTAL_CODE under Settings → Secrets and variables → Actions → Variables."
           fi
 
-      # Read-only reconnaissance: reports what every candidate endpoint returns
-      # so the right one can be picked out of a single log, instead of one
-      # guess per CI round trip. Writes nothing and deploys nothing.
-      - name: Probe Publix endpoints
-        if: ${{ inputs.discover }}
-        env:
-          PUBLIX_STORE_NUMBER: ${{ inputs.store || vars.PUBLIX_STORE_NUMBER || secrets.PUBLIX_STORE_NUMBER }}
-          PUBLIX_POSTAL_CODE: ${{ inputs.postal || vars.PUBLIX_POSTAL_CODE || secrets.PUBLIX_POSTAL_CODE }}
-          PUBLIC_POSTAL_CODE: ${{ vars.PUBLIC_POSTAL_CODE || secrets.PUBLIC_POSTAL_CODE }}
-        run: node scripts/fetch-publix-bogos.mjs --discover
-
       # The script never exits non-zero for an unreachable feed: it records the
       # failed attempt in data/bogos.json and emits a CI warning, so a broken
       # endpoint does not send a failure email every single morning.
       - name: Fetch this week's BOGO deals
-        if: ${{ !inputs.discover }}
         env:
           PUBLIX_STORE_NUMBER: ${{ inputs.store || vars.PUBLIX_STORE_NUMBER || secrets.PUBLIX_STORE_NUMBER }}
           # The weekly ad is keyed by postal code, not store number. Read from
@@ -89,7 +102,6 @@ jobs:
 
       - name: Commit if the feed changed
         id: commit
-        if: ${{ !inputs.discover }}
         run: |
           if git diff --quiet -- data/bogos.json; then
             echo "No change to data/bogos.json"

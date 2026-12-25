@@ -22,6 +22,7 @@ import { addBox } from './add-box.js';
 import { openItemSheet, removeWithUndo } from './item-sheet.js';
 import { actionSheet, confirmSheet } from './sheet.js';
 import { dealsByItem, dealTag, dealStore, dealsHere, dealHere } from './deal-info.js';
+import { hasCurrentAd } from '../deals-data.js';
 import { attachRowSwipe } from '../row-swipe.js';
 import { shouldOffer, markAsked, askForBadge } from '../badge.js';
 import { storeChip } from './store-picker.js';
@@ -258,7 +259,7 @@ function dealsRow(ctx, entries, deals) {
 function dealsWhen(feed) {
   const at = dealStore(feed);
   if (!at) return '';
-  const ends = endsOn(feed.validThrough);
+  const ends = hasCurrentAd(feed) ? endsOn(feed.validThrough) : null;
   return ends ? `${at} · ends ${ends}` : at;
 }
 

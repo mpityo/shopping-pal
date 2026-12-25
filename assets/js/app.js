@@ -1,7 +1,7 @@
 import { h, clear, toast } from './util.js';
 import * as store from './store.js';
 import * as sync from './sync.js';
-import { loadDeals } from './deals-data.js';
+import { betterFeed, hasCurrentAd, loadDeals, pullAdNow, pulledAd } from './deals-data.js';
 import { renderList } from './views/list.js';
 import { renderInStore } from './views/in-store.js';
 import { findStoreHere } from './views/store-picker.js';
@@ -36,9 +36,32 @@ const ICONS = {
 /** The tab Settings was opened from, so Done goes back there. */
 let lastTab = 'list';
 
+/** When the ad was last pulled from this phone, so automatic tries are spaced. */
+let lastAdTry = 0;
+const AD_RETRY_MS = 30 * 60_000;
+
 const ctx = {
   route: 'list',
   deals: { status: 'unavailable', deals: [] },
+  /** True while the ad is being pulled again, so Deals can say so (spec 23). */
+  pullingAd: false,
+  /** Pull the ad again. `quiet` is the automatic try, which says nothing. */
+  async refreshAd({ quiet = false } = {}) {
+    if (ctx.pullingAd) return;
+    ctx.pullingAd = true;
+    lastAdTry = Date.now();
+    // The automatic try waits for typing to stop, like live sync does.
+    const redraw = quiet ? renderRemote : render;
+    if (ctx.route === 'deals') redraw();
+    const { feed, reached } = await pullAdNow(ctx.deals);
+    ctx.pullingAd = false;
+    const changed = feed.updated !== ctx.deals.updated;
+    ctx.deals = feed;
+    if (changed || ctx.route === 'deals') redraw();
+    if (quiet) return;
+    if (hasCurrentAd(feed)) toast(`The ad is in: ${feed.deals.length} deals`);
+    else toast(reached ? 'This week’s ad isn’t posted yet' : 'Couldn’t reach the ad. Try again in a minute.');
+  },
   go(route) {
     if (!ROUTES.some((r) => r.id === route)) route = 'list';
     location.hash = `#/${route}`;
@@ -523,8 +546,19 @@ sync.startLive().then((opened) => {
 
 // The List shows a deals row; the toast that used to cover the page is gone.
 loadDeals().then((feed) => {
-  ctx.deals = feed;
+  ctx.deals = betterFeed(feed, pulledAd());
   render();
+  retryAd();
+});
+
+/** Spec 23: when the ad is missing or over, try again without being asked. */
+function retryAd() {
+  if (hasCurrentAd(ctx.deals) || Date.now() - lastAdTry < AD_RETRY_MS) return;
+  ctx.refreshAd({ quiet: true });
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && lastAdTry) retryAd();
 });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

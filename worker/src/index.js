@@ -6,6 +6,7 @@
  *   GET  /r/<room>   WebSocket (the normal path)
  *   POST /r/<room>   { auth, since, recs } -> { recs, seq, newer, more }
  *                    (fallback for networks that block WebSockets)
+ *   GET  /ad         this week's Publix BOGOs, pulled now (spec 23)
  *
  * The protocol, after the socket opens:
  *   phone -> room  { t: 'hello', auth, since }
@@ -17,9 +18,10 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import { authorize, changesSince, put, validRoom, RoomError } from './room-core.js';
+import { hasWeeklyAd, pullAd } from './publix-ad.js';
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const origin = request.headers.get('origin');
     const allowed = allowedOrigin(origin, env);
@@ -29,6 +31,10 @@ export default {
     }
     if (url.pathname === '/' || url.pathname === '/health') {
       return new Response('Shopping Pal sync is running', { headers: cors(allowed) });
+    }
+    if (url.pathname === '/ad' && request.method === 'GET') {
+      if (origin && !allowed) return json({ error: 'Origin not allowed' }, 403, null);
+      return weeklyAd(url, env, ctx, allowed);
     }
     const match = /^\/r\/([A-Za-z0-9_-]+)$/.exec(url.pathname);
     if (!match || !validRoom(match[1])) return json({ error: 'Not found' }, 404, allowed);
@@ -44,6 +50,35 @@ export default {
     return new Response(response.body, { status: response.status, headers });
   },
 };
+
+/**
+ * The ad is public and the same for everyone, so one answer is shared: an hour
+ * once the weekly ad is in, a minute while it's missing. That keeps taps on
+ * Try Again from reaching the ad's servers more than once a minute.
+ */
+async function weeklyAd(url, env, ctx, allowed) {
+  if (!env.PUBLIX_POSTAL_CODE) return json({ error: 'No postal code set' }, 503, allowed);
+  const key = new Request(`${url.origin}/ad`);
+  const hit = await caches.default.match(key);
+  if (hit) return json(await hit.json(), 200, allowed);
+
+  const { payload, failures } = await pullAd({
+    postal: env.PUBLIX_POSTAL_CODE,
+    store: env.PUBLIX_STORE_NUMBER || '',
+    log: (line) => console.log(line),
+  });
+  if (!payload) return json({ error: failures.join('; ') }, 502, allowed);
+  const seconds = hasWeeklyAd(payload) ? 3600 : 60;
+  ctx.waitUntil(
+    caches.default.put(
+      key,
+      new Response(JSON.stringify(payload), {
+        headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${seconds}` },
+      }),
+    ),
+  );
+  return json(payload, 200, allowed);
+}
 
 function allowedOrigin(origin, env) {
   if (!origin) return null;
