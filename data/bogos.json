@@ -1,6 +1,6 @@
 {
   "status": "ok",
-  "updated": "2026-12-24T17:35:16.147Z",
+  "updated": "2026-12-25T14:12:14.203Z",
   "store": "Publix store #111",
   "storeNumber": "111",
   "validThrough": "2026-12-29",
@@ -9,28 +9,28 @@
   "partialError": "weekly ad: reached it, but no Publix BOGO rows",
   "deals": [
     {
-      "id": "f1d95308-c8f2-414c-82f8-13aaf4ab13cc",
+      "id": "965958f0-11f6-4c3b-af64-9a6baa8cf0fb",
       "title": "Buy any ONE (1) Dasani or Smartwater 20-oz and Get ONE (1) FREE",
       "brand": "Dasani or Smartwater",
       "category": "Digital coupon",
       "savings": "Buy 1 Get 1 Free"
     },
     {
-      "id": "6c1a66df-838f-4130-a657-67e20ff69c0f",
+      "id": "079d4edb-4bf1-4b9c-ac15-3397528274e1",
       "title": "Buy any ONE (1) Eckrich® Smoked Sausage item, and get ONE (1) Eckrich® Andouille Smoked Sausage FREE",
       "brand": "Eckrich",
       "category": "Digital coupon",
       "savings": "Free with purchase"
     },
     {
-      "id": "6806ec46-3736-4da6-bcbe-2b677e2b3eb4",
+      "id": "62cbbe9e-d5d5-4e1e-bbf0-6a2e106e9ab1",
       "title": "Buy any ONE (1) Pepsi 20oz and get ONE (1) Pepsi Zero Sugar 20oz or Diet Pepsi 20oz Free",
       "brand": "Pepsi & Pepsi Zero Sugar",
       "category": "Digital coupon",
       "savings": "Free with purchase"
     },
     {
-      "id": "59a28993-3c0d-4b9f-8d0d-c42ff0d860f4",
+      "id": "fd2220e0-2173-42f3-83ea-78119394962b",
       "title": "Buy any ONE (1) Smartwater 12oz 8pk, get ONE (1) Smartwater 12oz 8pk FREE",
       "brand": "smartwater",
       "category": "Digital coupon",
