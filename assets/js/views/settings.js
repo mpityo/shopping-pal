@@ -831,7 +831,7 @@ function aboutCard() {
         ),
         about(
           'Publix BOGOs',
-          'Fetched weekly from the Publix ad. If it fails, add deals by hand.',
+          'Checked daily. If the ad is missing, Cartload tries again when you open it, or tap Refresh the Ad in Deals.',
         ),
         about(
           'Aisle layout',

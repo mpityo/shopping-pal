@@ -1550,6 +1550,11 @@ textarea:focus {
   background: var(--surface);
 }
 
+.notice__action {
+  display: block;
+  margin-top: 0.75rem;
+}
+
 .notice--deal {
   background: var(--deal-tint);
 }

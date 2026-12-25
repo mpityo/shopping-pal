@@ -20,6 +20,7 @@
 
 import { writeFile, readFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { FLIPP, UA, feedPayload, fetchJson as getJson, keepGoodAd, normalise, pullAd, selectRows } from '../worker/src/publix-ad.js';
 
 const args = parseArgs(process.argv.slice(2));
 const STORE = args.store ?? process.env.PUBLIX_STORE_NUMBER ?? '';
@@ -50,10 +51,6 @@ function resolvePostal() {
 
 const { value: POSTAL, from: POSTAL_FROM } = resolvePostal();
 const TIMEOUT_MS = 20_000;
-
-const UA =
-  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 ' +
-  '(KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 
 /**
  * Probe list for `--discover`.
@@ -164,7 +161,7 @@ function describeHtml(html) {
 /**
  * Try every probe and report what came back, without writing the feed.
  * Read the Action log, pick the endpoint that carries the weekly ad, and move
- * it into CANDIDATES.
+ * it into CANDIDATES in worker/src/publix-ad.js.
  */
 async function discover() {
   log(`discovery mode${STORE ? ` for store #${STORE}` : ' (no store number set!)'}`);
@@ -207,6 +204,7 @@ async function discover() {
         log(`  → ${err.message}`);
       }
     }
+    await discoverFlyers(encodeURIComponent(POSTAL));
   } else {
     log('\nNo postal code set, so the third-party circular platforms were not probed.');
     log('Set PUBLIX_POSTAL_CODE (or pass it to the workflow) to include them.');
@@ -215,94 +213,45 @@ async function discover() {
   log('\nDiscovery complete.');
 }
 
-/** Tried in order; the first one that yields deals wins. */
-const CANDIDATES = [
-  {
-    name: 'services v4 savings',
-    url: (store) =>
-      `https://services.publix.com/api/v4/savings?promotionType=BOGO&pageSize=500&page=1` +
-      (store ? `&storeNumber=${encodeURIComponent(store)}` : ''),
-  },
-];
-
-const FLIPP = 'https://backflipp.wishabi.com/flipp';
-
 /**
- * Query shapes for the item search, tried in order.
- *
- * `limit=500` looks harmless and is not: the service answers it with HTTP 422,
- * so every scheduled run since the weekly ad was wired up fetched nothing and
- * published the seven digital coupons on their own. The bare query is the one
- * discovery actually proved — it returned 149 shelf BOGOs — so it goes first
- * and the paged variants are only a fallback if the default page ever shrinks.
+ * The routes to the weekly ad besides the plain "bogo" search: other search
+ * words, and the flyers themselves with their items.
  */
-const SEARCH_VARIANTS = [
-  ['default page', (postal) => `${FLIPP}/items/search?locale=en-us&postal_code=${postal}&q=bogo`],
-  ['limit 100', (postal) => `${FLIPP}/items/search?locale=en-us&postal_code=${postal}&q=bogo&limit=100`],
-];
-
-/**
- * The weekly ad, via the circular platform that renders it.
- *
- * Discovery found it here after proving Publix's own savings API carries only
- * digital coupons. Two things matter for correctness:
- *
- *  - The search is keyed by postal code across *every* merchant in the area,
- *    so results must be filtered to Publix or the list fills with other
- *    shops' offers.
- *  - Titles arrive with the offer and footnote markers inline
- *    ("Campari Tomatoes† BOGO*"), which have to come off before the names can
- *    match the catalogue.
- */
-async function searchItems(postal) {
-  const errors = [];
-  for (const [name, build] of SEARCH_VARIANTS) {
+async function discoverFlyers(zip) {
+  for (const word of ['bogo', 'publix', 'publix bogo', 'publix weekly ad']) {
     try {
-      const rows = selectRows(await getJson(build(postal)));
-      if (rows.length) return rows;
-      errors.push(`${name}: no rows`);
+      const rows = selectRows(await getJson(`${FLIPP}/items/search?locale=en-us&postal_code=${zip}&q=${encodeURIComponent(word)}`));
+      const shops = new Map();
+      for (const r of rows) shops.set(r.merchant_name ?? r.merchant, (shops.get(r.merchant_name ?? r.merchant) ?? 0) + 1);
+      log(`\nsearch "${word}": ${rows.length} rows, ${JSON.stringify([...shops].slice(0, 12))}`);
+      if (rows[0]) {
+        const text = Object.entries(rows[0]).filter(([k]) => !/url|logo/.test(k));
+        log(`  first row: ${JSON.stringify(Object.fromEntries(text)).slice(0, 900)}`);
+      }
     } catch (err) {
-      errors.push(`${name}: ${err.message}`);
+      log(`\nsearch "${word}" → ${err.message}`);
     }
   }
-  throw new Error(`item search failed (${errors.join('; ')})`);
-}
-
-async function fetchWeeklyAd(postal) {
-  const merchants = selectRows(await getJson(`${FLIPP}/merchants?locale=en-us&postal_code=${postal}`));
-  const publix = merchants.filter((m) =>
-    /^publix$/i.test(String(m.name_identifier ?? '').trim()) ||
-    /^publix\b/i.test(String(m.name ?? '').trim()),
-  );
-  if (!publix.length) {
-    throw new Error(`no Publix merchant found among ${merchants.length} for postal code ${postal}`);
+  try {
+    const flyers = selectRows(await getJson(`${FLIPP}/flyers?locale=en-us&postal_code=${zip}`));
+    const mine = flyers.filter((f) => /publix/i.test(`${f.merchant} ${f.name}`));
+    log(`\nflyers: ${flyers.length} in the area, ${mine.length} from Publix`);
+    for (const f of mine) {
+      log(`  ${JSON.stringify(f).slice(0, 700)}`);
+      try {
+        const payload = await getJson(`${FLIPP}/flyers/${f.id}?locale=en-us&postal_code=${zip}`);
+        const items = selectRows(payload);
+        log(`  keys: ${Object.keys(payload).join(', ')} | ${items.length} items`);
+        const bogo = items.filter((i) => /bogo|buy (1|one)/i.test(JSON.stringify(i)));
+        log(`  ${bogo.length} mention BOGO`);
+        for (const i of [...items.slice(0, 2), ...bogo.slice(0, 4)]) log(`  item: ${JSON.stringify(i).slice(0, 700)}`);
+      } catch (err) {
+        log(`  flyer ${f.id} → ${err.message}`);
+      }
+    }
+  } catch (err) {
+    log(`\nflyers → ${err.message}`);
   }
-  const ids = new Set(publix.map((m) => m.id));
-  log(`  matched ${publix.length} Publix merchant(s): ${publix.map((m) => `${m.name}#${m.id}`).join(', ')}`);
-
-  const items = await searchItems(postal);
-  const mine = items.filter((i) => ids.has(i.merchant_id));
-  log(`  ${items.length} rows in the area, ${mine.length} from Publix`);
-
-  const deals = [];
-  const seen = new Set();
-  for (const row of mine) {
-    const raw = pick(row, TITLE_KEYS);
-    if (!raw || !isBogoText(decodeEntities(raw))) continue;
-    const title = cleanTitle(raw);
-    if (!title) continue;
-    const key = title.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    deals.push({
-      id: String(row.flyer_item_id ?? row.id ?? key.replace(/[^a-z0-9]+/g, '-').slice(0, 60)),
-      title,
-      brand: null,
-      category: 'Weekly ad',
-      savings: 'BOGO',
-    });
-  }
-  return deals;
 }
 
 async function main() {
@@ -315,7 +264,7 @@ async function main() {
     const raw = await readFile(resolve(args.fixture), 'utf8');
     const { deals, report } = normalise(JSON.parse(raw));
     describe('fixture', report);
-    await publish(deals, `fixture:${args.fixture}`);
+    await publish(feedPayload(deals, { store: STORE, source: `fixture:${args.fixture}` }));
     return;
   }
 
@@ -329,20 +278,8 @@ async function main() {
     console.log('::warning title=No Publix store number::Set the PUBLIX_STORE_NUMBER repository variable for store-specific BOGOs.');
   }
 
-  const failures = [];
-  const results = [];
-
-  // The weekly ad is the thing people mean by "the BOGOs", so try it first.
   if (POSTAL) {
-    try {
-      log(`fetching the weekly ad for postal code ${POSTAL} (from ${POSTAL_FROM})`);
-      const deals = await fetchWeeklyAd(POSTAL);
-      if (deals.length) results.push({ deals, url: `${FLIPP}/items/search`, name: 'weekly ad' });
-      else failures.push('weekly ad: reached it, but no Publix BOGO rows');
-    } catch (err) {
-      failures.push(`weekly ad: ${err.message}`);
-      log(`  → ${err.message}`);
-    }
+    log(`fetching the weekly ad for postal code ${POSTAL} (from ${POSTAL_FROM})`);
   } else {
     log('WARNING: no postal code, so the weekly ad — most of the BOGOs — was skipped.');
     log(`  Looked for: ${POSTAL_VARS.join(', ')}`);
@@ -353,49 +290,19 @@ async function main() {
     );
   }
 
-  // Try every candidate rather than stopping at the first that returns JSON:
-  // several of them answer, and the one that answers first is not necessarily
-  // the one carrying the weekly ad.
-  for (const candidate of CANDIDATES) {
-    const url = candidate.url(STORE);
-    try {
-      log(`trying ${candidate.name}: ${url}`);
-      const json = await getJson(url);
-      const { deals, report } = normalise(json);
-      describe(candidate.name, report);
-      if (deals.length) results.push({ deals, url, name: candidate.name });
-      else failures.push(`${candidate.name}: reached it, but no BOGO rows`);
-    } catch (err) {
-      failures.push(`${candidate.name}: ${err.message}`);
-      log(`  → ${err.message}`);
-    }
-  }
-
-  if (results.length) {
-    results.sort((a, b) => b.deals.length - a.deals.length);
-    const merged = [];
-    const seen = new Set();
-    for (const result of results) {
-      for (const deal of result.deals) {
-        const key = deal.title.toLowerCase();
-        if (seen.has(key)) continue;
-        seen.add(key);
-        merged.push(deal);
-      }
-    }
-    log(`combined ${results.map((r) => `${r.name}: ${r.deals.length}`).join(', ')} → ${merged.length} unique`);
-    // One source answering is not success. The weekly ad is the bulk of the
-    // BOGOs and the coupon gallery is a handful, so a run that quietly drops
-    // the ad looks identical to a healthy one — seven deals, status ok, no
-    // warning anywhere. Record what was lost so the app can say so.
-    if (failures.length) {
-      console.log(`::warning title=Publix BOGO refresh incomplete::${failures.join('; ')}`);
-    }
-    await publish(merged, results.map((r) => r.url).join(' + '), failures);
+  const { payload, failures } = await pullAd({ postal: POSTAL, store: STORE, log, onReport: describe });
+  if (!payload) {
+    await recordFailure(failures);
     return;
   }
-
-  await recordFailure(failures);
+  // One source answering is not success: the weekly ad is the bulk of the
+  // BOGOs and the coupon gallery is a handful.
+  if (failures.length) {
+    console.log(`::warning title=Publix BOGO refresh incomplete::${failures.join('; ')}`);
+  }
+  const kept = keepGoodAd(await readFeed(), payload);
+  if (kept !== payload) log(`keeping the ${kept.count} deals already in the feed, good through ${kept.validThrough}`);
+  await publish(kept);
 }
 
 /** Print what a payload actually looked like, so the log is diagnostic. */
@@ -414,253 +321,26 @@ function describe(name, report) {
   for (const title of report.skipped) log(`  skipped (not a BOGO): ${title.slice(0, 90)}`);
 }
 
-// ── HTTP ─────────────────────────────────────────────────────────────────
-
-async function getJson(url) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        accept: 'application/json, text/plain, */*',
-        'accept-language': 'en-US,en;q=0.9',
-        'user-agent': UA,
-        referer: 'https://www.publix.com/savings/weekly-ad',
-      },
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
-    const text = await res.text();
-    try {
-      return JSON.parse(text);
-    } catch {
-      throw new Error(`response was not JSON (${text.slice(0, 60).replace(/\s+/g, ' ')}…)`);
-    }
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-// ── Normalising ──────────────────────────────────────────────────────────
-
-const TITLE_KEYS = ['title', 'name', 'productName', 'description', 'displayName', 'itemName'];
-const BRAND_KEYS = ['brand', 'brandName', 'manufacturer'];
-const CATEGORY_KEYS = ['category', 'categoryName', 'department', 'aisle', 'productCategory'];
-const SAVINGS_KEYS = [
-  'savings', 'savingsText', 'promotionText', 'offerText', 'dealText',
-  'priceQualifier', 'finalPrice', 'price', 'subtitle',
-];
-const DETAIL_KEYS = ['description', 'priceQualifier', 'terms', 'additionalSavings'];
-const ID_KEYS = ['id', 'promotionId', 'itemId', 'productId', 'sku'];
-
-/** Depth-first walk collecting every array of objects in the payload. */
-function collectArrays(node, out = [], depth = 0) {
-  if (depth > 8 || node == null) return out;
-  if (Array.isArray(node)) {
-    if (node.some((v) => v && typeof v === 'object' && !Array.isArray(v))) out.push(node);
-    for (const child of node) collectArrays(child, out, depth + 1);
-  } else if (typeof node === 'object') {
-    for (const value of Object.values(node)) collectArrays(value, out, depth + 1);
-  }
-  return out;
-}
-
-function pick(obj, keys) {
-  for (const key of keys) {
-    const found = Object.keys(obj).find((k) => k.toLowerCase() === key.toLowerCase());
-    const value = found ? obj[found] : undefined;
-    if (typeof value === 'string' && value.trim()) return value.trim();
-    if (typeof value === 'number') return String(value);
-  }
-  return null;
-}
-
-/**
- * Publix returns product text with HTML entities baked in ("Annie&#39;s",
- * "Jalape&ntilde;o", "&trade;"). There is no DOM in Node to decode them, so
- * handle numeric escapes plus the named ones that actually turn up in grocery
- * copy.
- */
-const NAMED_ENTITIES = {
-  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
-  rsquo: '\u2019', lsquo: '\u2018', rdquo: '\u201d', ldquo: '\u201c',
-  ndash: '\u2013', mdash: '\u2014', hellip: '\u2026',
-  trade: '\u2122', reg: '\u00ae', copy: '\u00a9',
-  cent: '\u00a2', pound: '\u00a3', euro: '\u20ac', deg: '\u00b0',
-  frac12: '\u00bd', frac14: '\u00bc', frac34: '\u00be',
-  ntilde: '\u00f1', eacute: '\u00e9', egrave: '\u00e8', agrave: '\u00e0',
-  ccedil: '\u00e7', uuml: '\u00fc', ouml: '\u00f6', auml: '\u00e4',
-};
-
-function decodeEntities(text) {
-  if (typeof text !== 'string' || !text.includes('&')) return text;
-  return text
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
-    .replace(/&([a-z0-9]+);/gi, (match, name) => NAMED_ENTITIES[name.toLowerCase()] ?? match)
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/**
- * Does this row describe an actual buy-one-get-one, judged from its own text?
- *
- * Publix phrases these as "Buy any ONE (1) X ... Get ONE (1) Y FREE", so a
- * naive `includes('buy one')` misses them, and a whole-object substring match
- * is worse: querying promotionType=BOGO makes every row echo the word "bogo"
- * somewhere, which let plain "SAVE $1.00" coupons through as BOGOs.
- */
-function isBogoText(text) {
-  const t = text.toLowerCase();
-  // No word boundary before "bogo": titles arrive as "Ramen BOGO*" and also
-  // as "RamenBOGO*". The string is distinctive enough to match bare.
-  if (/bogo|\bb1g1\b|buy\s*1\s*get\s*1/.test(t)) return true;
-  // "buy ... free" in that order covers the long-form phrasing.
-  return /\bbuy\b/.test(t) && /\bfree\b/.test(t);
-}
-
-/** A field whose value is literally a BOGO promotion type. */
-function hasBogoType(obj) {
-  return Object.values(obj).some(
-    (v) => typeof v === 'string' && /^(bogo|b1g1|buyonegetone|buy one get one( free)?)$/i.test(v.trim()),
-  );
-}
-
-function rowText(row) {
-  return decodeEntities(
-    [
-      pick(row, TITLE_KEYS),
-      pick(row, SAVINGS_KEYS),
-      pick(row, BRAND_KEYS),
-      pick(row, DETAIL_KEYS),
-    ]
-      .filter(Boolean)
-      .join(' '),
-  );
-}
-
-/**
- * Turn an arbitrary payload into deals, and report enough about what was seen
- * for the Action log to be diagnostic when the shape changes again.
- */
-/** The array in an arbitrary payload most likely to be the list of records. */
-function selectRows(payload) {
-  const scored = collectArrays(payload)
-    .map((arr) => {
-      const objs = arr.filter((v) => v && typeof v === 'object' && !Array.isArray(v));
-      return { arr: objs, score: objs.filter((o) => pick(o, TITLE_KEYS)).length };
-    })
-    .filter((c) => c.score > 0)
-    .sort((a, b) => b.score - a.score);
-  return scored.length ? scored[0].arr : [];
-}
-
-/**
- * Weekly-ad titles carry the offer and footnote markers inline —
- * "Campari Tomatoes† BOGO*". Strip those so the name matches the catalogue.
- */
-function cleanTitle(title) {
-  return decodeEntities(title)
-    .replace(/\s*bogo\b\s*\*?/gi, ' ')
-    .replace(/[†‡*]/g, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-}
-
-function normalise(payload) {
-  const report = { rows: 0, textBogo: 0, typedBogo: 0, skipped: [], keys: [] };
-  const rows = selectRows(payload);
-  if (!rows.length) return { deals: [], report };
-  report.rows = rows.length;
-  report.keys = Object.keys(rows[0] ?? {});
-
-  // Publix tags rows with a digital-coupon id or a weekly-ad id. Knowing which
-  // family came back is the difference between "the coupon gallery" and "the
-  // weekly ad", and the counts say so at a glance.
-  const has = (row, key) => {
-    const found = Object.keys(row).find((k) => k.toLowerCase() === key);
-    const value = found ? row[found] : null;
-    return value !== null && value !== undefined && value !== '' && value !== 0;
-  };
-  report.withCouponId = rows.filter((r) => has(r, 'dcid')).length;
-  report.withWeeklyAdId = rows.filter((r) => has(r, 'waid')).length;
-
-  const qualifiers = new Map();
-  for (const row of rows) {
-    const q = pick(row, ['priceQualifier']) ?? '(none)';
-    qualifiers.set(q, (qualifiers.get(q) ?? 0) + 1);
-  }
-  report.qualifiers = [...qualifiers.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
-
-  const textBogo = rows.filter((r) => isBogoText(rowText(r)));
-  const typedBogo = rows.filter(hasBogoType);
-  report.textBogo = textBogo.length;
-  report.typedBogo = typedBogo.length;
-
-  // Trust the row's own wording first. Only fall back to the API's labelling
-  // when nothing reads like a BOGO, and never fall back to "everything".
-  let source = textBogo;
-  if (!source.length && typedBogo.length) {
-    log('  no row text reads as BOGO; trusting the feed\'s own promotion type');
-    source = typedBogo;
-  }
-
-  const kept = new Set(source);
-  for (const row of rows) {
-    if (kept.has(row)) continue;
-    const title = decodeEntities(pick(row, TITLE_KEYS) ?? '');
-    if (title && report.skipped.length < 5) report.skipped.push(title);
-  }
-
-  const deals = [];
-  const seen = new Set();
-
-  for (const row of source) {
-    const title = decodeEntities(pick(row, TITLE_KEYS) ?? '');
-    if (!title || title.length > 200) continue;
-    const key = title.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-
-    deals.push({
-      id: pick(row, ID_KEYS) ?? key.replace(/[^a-z0-9]+/g, '-').slice(0, 60),
-      title,
-      brand: decodeEntities(pick(row, BRAND_KEYS) ?? '') || null,
-      category: decodeEntities(pick(row, CATEGORY_KEYS) ?? '') || 'Digital coupon',
-      savings: decodeEntities(pick(row, SAVINGS_KEYS) ?? '') || null,
-    });
-  }
-
-  return { deals, report };
-}
-
 // ── Output ───────────────────────────────────────────────────────────────
 
-async function publish(deals, source, failures = []) {
-  const now = new Date();
-  const payload = {
-    status: 'ok',
-    updated: now.toISOString(),
-    store: STORE ? `Publix store #${STORE}` : 'Publix (no store set)',
-    storeNumber: STORE || null,
-    validThrough: nextWednesday(now),
-    source,
-    count: deals.length,
-    // Present only when some sources answered and others did not, so the app
-    // can flag a thin feed instead of presenting it as the whole ad.
-    partialError: failures.length ? failures.join('; ') : null,
-    deals,
-  };
-
+async function publish(payload) {
   if (args['dry-run']) {
     console.log(JSON.stringify(payload, null, 2).slice(0, 2000));
-    log(`dry run — would write ${deals.length} deals to ${OUT}`);
+    log(`dry run — would write ${payload.count} deals to ${OUT}`);
     return;
   }
 
   await mkdir(dirname(OUT), { recursive: true });
   await writeFile(OUT, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
-  log(`wrote ${deals.length} deals to ${OUT}`);
+  log(`wrote ${payload.count} deals to ${OUT}`);
+}
+
+async function readFeed() {
+  try {
+    return JSON.parse(await readFile(OUT, 'utf8'));
+  } catch {
+    return null; // first run, or the file was never written
+  }
 }
 
 /**
@@ -672,12 +352,7 @@ async function publish(deals, source, failures = []) {
  */
 async function recordFailure(failures) {
   const detail = failures.join('; ');
-  let existing = null;
-  try {
-    existing = JSON.parse(await readFile(OUT, 'utf8'));
-  } catch {
-    /* first run, or the file was never written */
-  }
+  const existing = await readFeed();
 
   const payload = {
     ...(existing ?? { status: 'unavailable', updated: null, store: null, deals: [] }),
@@ -690,20 +365,13 @@ async function recordFailure(failures) {
   console.error(
     'Keeping whatever was already in the feed. The site marks it stale, and ' +
       'deals can still be added by hand in the app.\n' +
-      'If Publix changed their endpoints, update CANDIDATES in this file.',
+      'If Publix changed their endpoints, update CANDIDATES in worker/src/publix-ad.js.',
   );
   console.log(`::warning title=Publix BOGO refresh failed::${detail}`);
 
   if (args['dry-run']) return;
   await mkdir(dirname(OUT), { recursive: true });
   await writeFile(OUT, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
-}
-
-/** Publix ads typically run Wed–Tue; this is a display hint, not a guarantee. */
-function nextWednesday(from) {
-  const d = new Date(from);
-  d.setUTCDate(d.getUTCDate() + ((3 - d.getUTCDay() + 7) % 7 || 7) - 1);
-  return d.toISOString().slice(0, 10);
 }
 
 function parseArgs(argv) {

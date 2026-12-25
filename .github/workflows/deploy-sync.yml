@@ -47,6 +47,11 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: worker
+          # GET /ad needs to know whose ad to pull (spec 23).
+          command: >-
+            deploy
+            --var "PUBLIX_POSTAL_CODE:${{ vars.PUBLIX_POSTAL_CODE }}"
+            --var "PUBLIX_STORE_NUMBER:${{ vars.PUBLIX_STORE_NUMBER }}"
 
       - name: Check both addresses answer
         if: steps.secrets.outputs.ok == 'true'
@@ -59,3 +64,12 @@ jobs:
             done
             if $ok; then echo "$url answers"; else echo "::warning title=Sync address not answering::$url"; fi
           done
+
+      - name: Check the ad can be pulled from here
+        if: steps.secrets.outputs.ok == 'true'
+        run: |
+          if curl -fsS --max-time 45 https://sync.pinloaded.com/ad -o ad.json; then
+            jq -r '"\(.count) deals, ends \(.validThrough), missing: \(.partialError // "nothing")"' ad.json
+          else
+            echo "::warning title=Ad not reachable from the sync server::Try Again in Deals will not work."
+          fi

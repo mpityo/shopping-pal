@@ -1,7 +1,7 @@
 import { h, addedToast, matchScore, modal, toast, pluralize } from '../util.js';
 import { pageHead } from './frame.js';
 import * as store from '../store.js';
-import { allDeals, matchDealsToCatalog, strongMatches, feedAgeDays, isStale } from '../deals-data.js';
+import { allDeals, matchDealsToCatalog, strongMatches, feedAgeDays, hasCurrentAd, isStale } from '../deals-data.js';
 import { declineKey } from '../deal-match.js';
 import { adLine, dealSummary, plural, updatedOn } from '../list-logic.js';
 import { roundAdd } from './round-add.js';
@@ -42,8 +42,9 @@ export function renderDeals(ctx) {
   return h(
     'div',
     { class: 'deals-page' },
-    pageHead(ctx, 'Deals', adLine(feed), { actions: [moreButton(ctx, state)] }),
-    feedWarning(feed),
+    // Without the ad itself the end date is only a guess.
+    pageHead(ctx, 'Deals', adLine(hasCurrentAd(feed) ? feed : { ...feed, validThrough: null }), { actions: [moreButton(ctx, state)] }),
+    feedWarning(ctx, feed),
 
     summary.count
       ? h(
@@ -214,6 +215,7 @@ function moreButton(ctx, state) {
       onClick: () =>
         actionSheet(
           [
+            { label: 'Refresh the Ad', onSelect: () => ctx.refreshAd() },
             { label: 'Add a Deal by Hand', onSelect: () => addDealByHand(ctx) },
             state.manualDeals.length
               ? { label: `Deals Added by Hand (${state.manualDeals.length})`, onSelect: () => manualDeals() }
@@ -331,26 +333,29 @@ function sentenceCase(text) {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
-/** Only when something is off with the ad: partial, old, national, or missing. */
-function feedWarning(feed) {
-  if (feed.status === 'ok' && !isStale(feed) && feed.partialError) {
-    return h(
-      'div',
-      { class: 'notice notice--warn' },
-      h('strong', {}, `Only part of this week’s ad came through (${pluralize(feed.deals.length, 'deal')})`),
-      'The rest is in the store. Deals can be added by hand under ⋯.',
-    );
+/** Only when something is off with the ad: missing, partial, old or national. */
+function feedWarning(ctx, feed) {
+  if (feed.status !== 'ok') {
+    return adNotice(ctx, 'No ad yet', 'Cartload keeps checking when you open it. ', lastAttemptLine(feed));
   }
-  if (feed.status === 'ok' && isStale(feed)) {
-    return h(
-      'div',
-      { class: 'notice notice--warn' },
-      h('strong', {}, `This ad is ${feedAgeDays(feed)} days old`),
-      'Some of these deals may have ended. ',
-      lastAttemptLine(feed),
-    );
+  if (!hasCurrentAd(feed)) {
+    const coupons = feed.deals.length;
+    const over = isStale(feed) || feed.deals.some((d) => d.category === 'Weekly ad');
+    return over
+      ? adNotice(ctx, 'This ad has ended', 'The new one isn’t in yet. ', lastAttemptLine(feed))
+      : adNotice(
+          ctx,
+          'This week’s ad isn’t in yet',
+          `${coupons ? `Just ${pluralize(coupons, 'digital coupon')} for now. ` : ''}Cartload keeps checking when you open it.`,
+        );
   }
-  if (feed.status === 'ok' && !feed.storeNumber) {
+  if (isStale(feed)) {
+    return adNotice(ctx, `This ad is ${feedAgeDays(feed)} days old`, 'Some of these deals may have ended. ', lastAttemptLine(feed));
+  }
+  if (feed.partialError) {
+    return adNotice(ctx, 'Only part of this week’s ad came through', 'The rest is in the store.');
+  }
+  if (!feed.storeNumber) {
     return h(
       'div',
       { class: 'notice' },
@@ -358,16 +363,22 @@ function feedWarning(feed) {
       'No store number is set, so they may not match your store’s shelf. Set PUBLIX_STORE_NUMBER in the repository and run the refresh again.',
     );
   }
-  if (feed.status !== 'ok') {
-    return h(
-      'div',
-      { class: 'notice notice--warn' },
-      h('strong', {}, 'No ad yet'),
-      'The weekly refresh hasn’t written one. Deals can be added by hand under ⋯, and everything else works. ',
-      lastAttemptLine(feed),
-    );
-  }
   return null;
+}
+
+/** A problem with the ad, and Try Again. Deals by hand stay under ⋯. */
+function adNotice(ctx, title, ...text) {
+  return h(
+    'div',
+    { class: 'notice notice--warn' },
+    h('strong', {}, title),
+    ...text,
+    h(
+      'button',
+      { class: 'btn btn--sm notice__action', type: 'button', id: 'ad-retry', disabled: ctx.pullingAd, onClick: () => ctx.refreshAd() },
+      ctx.pullingAd ? 'Checking…' : 'Try Again',
+    ),
+  );
 }
 
 function lastAttemptLine(feed) {

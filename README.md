@@ -259,8 +259,10 @@ items (bagels, snacks, soda, cereal, La Croix) and notes like "2 bunches" and
 updating the site never overwrites them.
 
 **Publix BOGOs** — refreshed by [a scheduled Action](.github/workflows/refresh-bogos.yml)
-that commits `data/bogos.json`; the page just reads that file. It cannot be
-fetched live from the browser, because neither source sends CORS headers.
+that commits `data/bogos.json`; the page reads that file. When the file has no
+current weekly ad, the app asks the sync server (`GET /ad`) to pull it again, on
+its own and from Try Again in Deals. The browser can't call the sources itself,
+because neither sends CORS headers. Both paths share `worker/src/publix-ad.js`.
 
 Two sources are combined:
 
