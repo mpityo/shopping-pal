@@ -32,7 +32,7 @@ const EMPTY = {
 
 export async function loadDeals() {
   try {
-    const res = await fetch(FEED_URL, { cache: 'no-cache' });
+    const res = await fetch(FEED_URL, { cache: 'no-cache', signal: AbortSignal.timeout(20_000) });
     if (!res.ok) return { ...EMPTY, error: `Feed returned ${res.status}` };
     const data = await res.json();
     return {
