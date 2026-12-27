@@ -2674,41 +2674,45 @@ body.in-store .seg__btn[aria-pressed="true"] {
   cursor: default;
 }
 
-.store-current {
-  box-shadow: inset 0 0 0 2px var(--brand);
+/* The aisle you're in: an outline drawn over the rows, which swipe under it */
+.store-group {
+  position: relative;
 }
 
-.store-current__head {
+.store-group--current::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--brand);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.store-group__head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   padding: 14px 16px 6px;
 }
 
-.store-current__head h3 {
+.store-group__head h3 {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
 }
 
-.store-current__head .num {
+.store-group__head .num {
   font-size: 14px;
   color: var(--ink-3);
 }
 
-.store-current__rows,
 .store-group__rows {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.store-current .lrow__slide,
-.store-group__rows .lrow__slide {
-  background: transparent;
-}
-
-.store-current__rows .lrow:first-child .lrow__slide::before {
+.store-group__rows .lrow:first-child .lrow__slide::before {
   content: "";
   position: absolute;
   top: 0;
@@ -2716,41 +2720,6 @@ body.in-store .seg__btn[aria-pressed="true"] {
   left: 16px;
   height: 0.5px;
   background: var(--line);
-}
-
-.store-group__toggle {
-  justify-content: flex-start;
-  color: var(--ink);
-  text-align: left;
-}
-
-.store-group__toggle .ios-row__label {
-  font-weight: 500;
-}
-
-.store-done {
-  list-style: none;
-  margin: 0 0 1.25rem;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-}
-
-.store-done__line {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-  width: 100%;
-  padding: 6px 16px;
-  text-align: left;
-  font-size: 15px;
-  color: var(--ink-3);
-}
-
-.store-done__open {
-  margin: 0;
 }
 
 .store-all-done {
@@ -4001,4 +3970,74 @@ body.is-edge-swiping:has(#save-banner:not([hidden])) #app {
 body.in-store .ios-group,
 body.in-store .lgroup--card {
   box-shadow: none;
+}
+
+/* =========================================================================
+   Spec 24 · stores on the list: the mark on a row, the chips, Any Store
+   ========================================================================= */
+.lrow__store {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.store-block {
+  margin: 22px 16px 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.elsewhere {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  margin: 0 0 14px;
+  padding: 8px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--fill);
+  color: var(--ink-2);
+  font-size: 15px;
+  text-align: left;
+}
+
+.elsewhere__show {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.store-all-done .elsewhere {
+  margin: 0;
+}
+
+/* A visible way off the list while shopping */
+.lrow__more {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 20px;
+  color: var(--ink-3);
+  cursor: pointer;
+  flex: none;
+  align-self: stretch;
+  width: 48px;
+}
+
+.store-page .lrow__main {
+  padding-right: 0;
+}
+
+@media print {
+  .store-chips,
+  .elsewhere,
+  .lrow__more {
+    display: none !important;
+  }
 }

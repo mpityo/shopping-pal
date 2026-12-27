@@ -127,3 +127,76 @@ export function newStoreId(name, now = Date.now()) {
     .slice(0, 24);
   return `${slug || 'store'}-${now.toString(36).slice(-4)}`;
 }
+
+// ── Which store an item is for (spec 24) ─────────────────────────────────
+
+/** Chains whose shops go by several names, so "Publix Super Market" is Publix. */
+const BIG_CHAINS = ['Publix', 'Walmart', 'Target', 'Aldi', 'Costco', 'Sprouts', 'Winn-Dixie', 'Whole Foods', 'Sam’s Club', 'Trader Joe’s'];
+
+const bigChain = (text) => BIG_CHAINS.find((c) => `${text} `.startsWith(`${c.toLowerCase()} `));
+
+/**
+ * One key for a chain, however its name is written. Items are marked with a
+ * chain, not one shop: a Publix BOGO is good at any Publix. '' for no store.
+ */
+export function chainKey(name) {
+  const text = String(name ?? '').trim().toLowerCase().replace(/'/g, '’').replace(/\s+/g, ' ');
+  if (!text) return '';
+  return bigChain(text)?.toLowerCase() ?? storeShort({ name: text }).toLowerCase();
+}
+
+/** The words for a chain: "Walmart", or your own store's short name, or the name given. */
+export function chainLabel(stores, name) {
+  const key = chainKey(name);
+  if (!key) return '';
+  const big = bigChain(key);
+  if (big) return big;
+  return storeShort(stores.find((s) => chainKey(s.name) === key) ?? { name: String(name).trim() });
+}
+
+/**
+ * The store a list entry is for, as a name, or '' for any store:
+ *   1. the entry's own `store` ('' is a deliberate "Any Store") or the item's
+ *   2. a "BOGO at Publix" note, or a bare "BOGO", which is the ad's store
+ *   3. the store of a deal it matches this week
+ */
+export function entryStoreName(entry, { dealAt = '', adAt = '' } = {}) {
+  if (entry.store != null) return entry.store;
+  const note = String(entry.note || '');
+  const at = note.match(/\bbogo\s+at\s+(.+)$/i);
+  if (at) return at[1].trim();
+  if (/\bbogo\b/i.test(note) && adAt) return adAt;
+  return dealAt || '';
+}
+
+/** The stores on a list, A to Z: [{ key, label, left }]. Entries carry `at` and `atKey`. */
+export function storesOnList(entries) {
+  const out = new Map();
+  for (const e of entries) {
+    if (!e.atKey) continue;
+    if (!out.has(e.atKey)) out.set(e.atKey, { key: e.atKey, label: e.at, left: 0 });
+    if (!e.checked) out.get(e.atKey).left += 1;
+  }
+  return [...out.values()].sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/**
+ * The list for one store: its own items, then the ones that can come from
+ * anywhere, so nothing you could get here is missed. Items for other stores
+ * are only counted. 'all' is everything in one block, and so is By Store,
+ * which already puts Any Store last.
+ * Returns { blocks: [{ label, entries }], shown, elsewhere } (elsewhere: left to get).
+ */
+export function forStore(entries, filter = 'all', { oneBlock = false } = {}) {
+  if (filter === 'all') return { blocks: [{ label: null, entries }], shown: entries, elsewhere: 0 };
+  const own = entries.filter((e) => e.atKey === filter);
+  const any = entries.filter((e) => !e.atKey);
+  const shown = [...own, ...any];
+  const blocks = oneBlock
+    ? [{ label: null, entries: shown }]
+    : [
+        { label: null, entries: own },
+        { label: 'Any Store', entries: any },
+      ].filter((b) => b.entries.length);
+  return { blocks, shown, elsewhere: entries.filter((e) => e.atKey && e.atKey !== filter && !e.checked).length };
+}

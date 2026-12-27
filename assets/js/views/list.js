@@ -16,12 +16,13 @@ import {
   leftLabel,
   endsOn,
   headingOutLine,
-  noteDealHere,
 } from '../list-logic.js';
 import { addBox } from './add-box.js';
 import { openItemSheet, removeWithUndo } from './item-sheet.js';
 import { actionSheet, confirmSheet } from './sheet.js';
-import { dealsByItem, dealTag, dealStore, dealsHere, dealHere } from './deal-info.js';
+import { dealsByItem, dealTag, dealStore } from './deal-info.js';
+import { markedEntries, storeFilter, storeChips, elsewhereLine } from './store-marks.js';
+import { forStore } from '../stores.js';
 import { hasCurrentAd } from '../deals-data.js';
 import { attachRowSwipe } from '../row-swipe.js';
 import { shouldOffer, markAsked, askForBadge } from '../badge.js';
@@ -38,23 +39,22 @@ import { aisleLook, aisleIconSvg } from '../aisle-look.js';
  * Spec 22, the Market look: today's date over a serif title, a tomato card to
  * start the shop, and each aisle as its own card in its own color. A to Z and
  * Newest First show the whole list as one card with no headers.
+ *
+ * Spec 24: each item can be for a store, and the chips show one store's items,
+ * then the ones for any store.
  */
 export function renderList(ctx) {
   const state = store.getState();
   const prefs = state.prefs;
-  const entries = store.listEntries();
+  const entries = markedEntries(ctx);
   const allDeals = dealsByItem(ctx.deals);
-  // Spec 19: a deal is only claimed on the List when this phone shops that store.
-  const here = dealsHere(ctx);
-  const deals = new Map([...allDeals].filter(([, d]) => dealHere(d, ctx.deals)));
-  const dealIds = new Set([...deals.keys()]);
   const sort = sortKey(prefs.groupBy);
 
   // Spec 20: checked rows leave their aisle for a quiet Picked Up fold at the end.
-  const open = entries.filter((e) => !e.checked);
-  const picked = entries.filter((e) => e.checked);
-  const groups = groupEntries(open, sort, groupContext());
-  const row = (entry) => entryRow(ctx, entry, { deal: deals.get(entry.id), sort, swipe: true, dealsHere: here });
+  const filter = storeFilter(entries);
+  const view = forStore(entries, filter, { oneBlock: sort === 'store' });
+  const picked = view.shown.filter((e) => e.checked);
+  const row = (entry) => entryRow(ctx, entry, { sort, swipe: true, filter });
   const flat = FLAT_SORTS.has(sort);
 
   return h(
@@ -64,33 +64,41 @@ export function renderList(ctx) {
     addBox(ctx, { id: 'quick-add', placement: 'top' }),
     headingOut(),
     whoCard(ctx),
-    shopCard(ctx, entries, dealIds, here ? dealStore(ctx.deals) : null, here),
+    shopCard(ctx, entries),
     entries.length ? badgeOffer(ctx) : null,
     dealsRow(ctx, entries, allDeals),
+    storeChips(entries, filter),
     entries.length ? sortControl(sort) : null,
-    groups.map((g) => {
-      const tone = sort === 'dept' ? aisleLook(g.key).tone : null;
-      return h(
-        'section',
-        { class: `lgroup lgroup--card${flat ? ' lgroup--flat' : ''}${tone ? ` tone-${tone}` : ''}`, 'aria-label': flat ? g.label : null },
-        flat
-          ? null
-          : h(
-              'h3',
-              { class: 'lgroup__head' },
-              tone ? h('span', { class: 'lgroup__icon', html: aisleIconSvg(g.key) }) : null,
-              h('span', { class: 'lgroup__name' }, g.label),
-              h(
-                'span',
-                { class: `lgroup__count num${g.left ? '' : ' is-done'}`, 'aria-label': g.left ? `${g.left} left` : 'All picked up' },
-                leftLabel(g),
-              ),
-            ),
-        h('ul', { class: 'ios-group lgroup__rows' }, shoppingOrder(g.items, sort).map(row)),
-      );
+    view.blocks.map((block) => {
+      const groups = groupEntries(block.entries.filter((e) => !e.checked), sort, groupContext());
+      if (!groups.length) return null;
+      return [block.label ? h('h3', { class: 'store-block' }, block.label) : null, groups.map(card)];
     }),
+    elsewhereLine(view.elsewhere),
     pickedFold(picked, prefs.pickedOpen, row, sort),
   );
+
+  function card(g) {
+    const tone = sort === 'dept' ? aisleLook(g.key).tone : null;
+    return h(
+      'section',
+      { class: `lgroup lgroup--card${flat ? ' lgroup--flat' : ''}${tone ? ` tone-${tone}` : ''}`, 'aria-label': flat ? g.label : null },
+      flat
+        ? null
+        : h(
+            'h3',
+            { class: 'lgroup__head' },
+            tone ? h('span', { class: 'lgroup__icon', html: aisleIconSvg(g.key) }) : null,
+            h('span', { class: 'lgroup__name' }, g.label),
+            h(
+              'span',
+              { class: `lgroup__count num${g.left ? '' : ' is-done'}`, 'aria-label': g.left ? `${g.left} left` : 'All picked up' },
+              leftLabel(g),
+            ),
+          ),
+      h('ul', { class: 'ios-group lgroup__rows' }, shoppingOrder(g.items, sort).map(row)),
+    );
+  }
 }
 
 /** "Tuesday, December 16" over the List's title (spec 22). */
@@ -126,10 +134,11 @@ export function groupContext() {
 
 // ── The card that starts a shop ──────────────────────────────────────────
 
-function shopCard(ctx, entries, dealIds, dealsAt, here = true) {
-  // "BOGO" in a note only counts at the store the deals are for, like the feed's.
-  const storeName = store.currentStore()?.name;
-  const s = listSummary(entries, dealIds, (note) => noteDealHere(note, storeName, here));
+function shopCard(ctx, entries) {
+  const onDeal = entries.filter((e) => e.onDeal);
+  const s = listSummary(entries, new Set(onDeal.map((e) => e.id)), () => false);
+  // Named only when every one of them is at the same store.
+  const dealsAt = onDeal.every((e) => e.atKey === onDeal[0].atKey) ? onDeal[0]?.at : null;
   if (!s.count) {
     return h(
       'div',
@@ -366,11 +375,13 @@ export function sortControl(sort) {
 /**
  * A round check, the name, an optional second line, ×2 and a shelf tag.
  * Tap the check to check it, the row for its sheet; swipe left to remove.
+ * `onHold` (in the store) adds a ⋯ button, and a long press does the same.
  */
-export function entryRow(ctx, entry, { deal = null, sort = 'dept', swipe = false, dealsHere = true, onHold = null } = {}) {
-  // A "BOGO" note is shown as the tag, but only at the store the deals are for (spec 19).
-  const noteHere = noteDealHere(entry.note, store.currentStore()?.name, dealsHere);
-  const noteIsDeal = noteHere && /^bogo( at publix)?$/i.test((entry.note || '').trim());
+export function entryRow(ctx, entry, { sort = 'dept', swipe = false, filter = 'all', onHold = null } = {}) {
+  // A "BOGO" note is shown as the tag, but only at the store the deal is for (spec 19).
+  const noteIsDeal = entry.onDeal && /^bogo( at .+)?$/i.test((entry.note || '').trim());
+  // The store it's for (spec 24), unless the group or the chip already says it.
+  const at = entry.at && sort !== 'store' && filter !== entry.atKey ? entry.at : null;
   const second = [
     entry.note && !noteIsDeal ? entry.note : null,
     entry.person && sort !== 'person' ? `For ${personLabel(entry.person)}` : null,
@@ -378,8 +389,6 @@ export function entryRow(ctx, entry, { deal = null, sort = 'dept', swipe = false
   ]
     .filter(Boolean)
     .join(' · ');
-  const onDeal = deal || noteHere;
-
   const slide = h(
     'div',
     { class: 'lrow__slide' },
@@ -403,11 +412,20 @@ export function entryRow(ctx, entry, { deal = null, sort = 'dept', swipe = false
         'span',
         { class: 'lrow__text' },
         h('span', { class: 'lrow__name' }, entry.name),
-        second ? h('span', { class: 'lrow__sub' }, second) : null,
+        at || second
+          ? h('span', { class: 'lrow__sub' }, at ? h('span', { class: 'lrow__store' }, at) : null, at && second ? ' · ' : null, second || null)
+          : null,
       ),
       (entry.qty ?? 1) > 1 ? h('span', { class: 'lrow__qty num' }, `×${entry.qty}`) : null,
-      onDeal ? dealTag() : null,
+      entry.onDeal ? dealTag() : null,
     ),
+    onHold
+      ? h(
+          'button',
+          { class: 'lrow__more', type: 'button', 'aria-label': `More for ${entry.name}`, onClick: () => onHold(entry) },
+          h('span', { 'aria-hidden': 'true' }, '⋯'),
+        )
+      : null,
   );
 
   if (onHold) attachHold(slide.querySelector('.lrow__main'), () => onHold(entry));

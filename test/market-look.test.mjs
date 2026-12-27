@@ -56,7 +56,7 @@ test('warm paper and a serif title, in the app, the manifest and the status bar'
 test('Newest First joins the sorts; A to Z and Newest First have no headers', () => {
   assert.deepEqual([...FLAT_SORTS], ['none', 'recent']);
   assert.equal(sortKey('recent'), 'recent');
-  assert.equal(SORTS.length, 5);
+  assert.equal(SORTS.length, 6);
   assert.equal(sortButtonLabel('dept'), 'Sorted by Aisle');
   assert.equal(sortButtonLabel('person'), 'Sorted by Person');
   assert.equal(sortButtonLabel('none'), 'Sorted A to Z');

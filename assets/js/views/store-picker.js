@@ -95,7 +95,7 @@ const CHAINS = [
 ];
 
 /** Add a Store: a name, where it is, then save it with or without your location. */
-export function addStoreSheet(ctx) {
+export function addStoreSheet(ctx, { use = true, onAdded = null } = {}) {
   const name = h('input', { type: 'text', id: 'store-name', list: 'store-chains', placeholder: 'Publix', autocomplete: 'off' });
   const place = h('input', { type: 'text', id: 'store-place', placeholder: 'Optional', autocomplete: 'off' });
   const chains = h('datalist', { id: 'store-chains' }, CHAINS.map((c) => h('option', { value: c })));
@@ -115,8 +115,8 @@ export function addStoreSheet(ctx) {
             toast('Couldn’t get your location, so it was saved without it');
           }
         }
-        store.addStore({ name: n, place: place.value, ...coords });
-        close(() => toast(`Added ${n}`));
+        store.addStore({ name: n, place: place.value, ...coords, use });
+        close(() => (onAdded ? onAdded(n) : toast(`Added ${n}`)));
       };
       return h(
         'div',

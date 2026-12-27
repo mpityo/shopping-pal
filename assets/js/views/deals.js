@@ -5,7 +5,7 @@ import { allDeals, matchDealsToCatalog, strongMatches, feedAgeDays, hasCurrentAd
 import { declineKey } from '../deal-match.js';
 import { adLine, dealSummary, plural, updatedOn } from '../list-logic.js';
 import { roundAdd } from './round-add.js';
-import { dealStore } from './deal-info.js';
+import { dealStore, dealPatch } from './deal-info.js';
 import { actionSheet, openSheet, confirmSheet } from './sheet.js';
 import { publixAdHref } from '../publix-ad.js';
 
@@ -15,7 +15,6 @@ import { publixAdHref } from '../publix-ad.js';
  */
 
 let query = '';
-const BOGO_NOTE = 'BOGO at Publix';
 
 export function renderDeals(ctx) {
   const state = store.getState();
@@ -59,7 +58,7 @@ export function renderDeals(ctx) {
           summary.toAdd.length
             ? h(
                 'button',
-                { class: 'btn btn--primary btn--sm', type: 'button', onClick: () => addAll(summary.toAdd) },
+                { class: 'btn btn--primary btn--sm', type: 'button', onClick: () => addAll(strong.filter((m) => summary.toAdd.includes(m.item.id)), feed) },
                 `Add All ${summary.toAdd.length}`,
               )
             : null,
@@ -68,8 +67,8 @@ export function renderDeals(ctx) {
 
     everything.length ? searchField(ctx) : null,
 
-    yours.length ? group('For Things You Buy', yours.length, yours.map((m) => matchRow(m, onList))) : null,
-    maybe.length ? group('Close Matches', maybe.length, maybe.map((m) => matchRow(m, onList))) : null,
+    yours.length ? group('For Things You Buy', yours.length, yours.map((m) => matchRow(m, onList, feed))) : null,
+    maybe.length ? group('Close Matches', maybe.length, maybe.map((m) => matchRow(m, onList, feed))) : null,
 
     rest.length
       ? group(
@@ -94,7 +93,7 @@ export function renderDeals(ctx) {
  * which of your items it is for, then why. + adds your item; Not This
  * stops the pairing for good.
  */
-function matchRow(m, onList) {
+function matchRow(m, onList, feed) {
   return dealRow({
     title: m.deal.title,
     sub: `For ${m.item.name}`,
@@ -103,7 +102,7 @@ function matchRow(m, onList) {
       onList: onList.has(m.item.id),
       name: m.item.name,
       onAdd: () => {
-        store.addToList(m.item.id, { note: BOGO_NOTE });
+        store.addToList(m.item.id, dealPatch(m.deal, feed));
         addedToast(m.item.name, () => store.removeFromList(m.item.id));
       },
     }),
@@ -197,8 +196,9 @@ function dealRow({ title, sub, why = null, add, trailing = null }) {
   );
 }
 
-function addAll(ids) {
-  for (const id of ids) store.addToList(id, { note: BOGO_NOTE });
+function addAll(matches, feed) {
+  const ids = [...new Set(matches.map((m) => m.item.id))];
+  for (const m of matches) store.addToList(m.item.id, dealPatch(m.deal, feed));
   toast(`Added ${plural(ids.length, 'item')}`, {
     action: 'Undo',
     onAction: () => ids.forEach((id) => store.removeFromList(id)),
@@ -457,9 +457,9 @@ function addAsNewItem(ctx, deal) {
           e.preventDefault();
           const label = name.value.trim();
           if (!label) return;
-          const id = store.addCustomItem({ name: label, dept: dept.value, note: BOGO_NOTE });
+          const id = store.addCustomItem({ name: label, dept: dept.value });
           if (picked) store.updateItem(id, { deptSet: true });
-          store.addToList(id, { note: BOGO_NOTE });
+          store.addToList(id, dealPatch(deal, ctx.deals));
           dialog.close();
           addedToast(label, () => store.removeFromList(id));
           ctx.rerender();
