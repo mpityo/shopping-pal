@@ -1,13 +1,20 @@
 {
   "status": "ok",
-  "updated": "2026-12-31T18:29:46.465Z",
+  "updated": "2027-01-01T18:45:51.498Z",
   "store": "Publix store #111",
   "storeNumber": "111",
   "validThrough": "2027-01-01",
   "source": "https://backflipp.wishabi.com/flipp/items/search + https://services.publix.com/api/v4/savings?promotionType=BOGO&pageSize=500&page=1&storeNumber=111",
-  "count": 144,
+  "count": 150,
   "partialError": null,
   "deals": [
+    {
+      "id": "1061760342",
+      "title": "Tortillas Mission",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
     {
       "id": "1061914484",
       "title": "Publix Marinated Mussels",
@@ -23,22 +30,15 @@
       "savings": "BOGO"
     },
     {
+      "id": "1062777242",
+      "title": "12-Pack Sweetwater Brewing Company Beer",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
       "id": "1061918252",
       "title": "Xtra Laundry Detergent",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061918319",
-      "title": "Jinx Premium Dog Food",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061916793",
-      "title": "Dunkin' or Donut Shop K-Cup Coffee",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -51,71 +51,8 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061760179",
-      "title": "Pasta De Cecco",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061914743",
-      "title": "Hatfield Pork Loin Tenderloin Or Pork Loin Filet",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
       "id": "1061918261",
       "title": "Purex Liquid Laundry Detergent",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760062",
-      "title": "Dip de Hummus Sabra",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061913406",
-      "title": "Publix Lean Boneless Pork Loin",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061918313",
-      "title": "Gerber Baby Snacks",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760579",
-      "title": "Detergente Líquido para la Ropa Purex",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760543",
-      "title": "Papel Higiénico Charmin Essentials",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1062777242",
-      "title": "12-Pack Sweetwater Brewing Company Beer",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061917615",
-      "title": "Tyson Breaded Chicken Strips",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -128,8 +65,120 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061760342",
-      "title": "Tortillas Mission",
+      "id": "1061918319",
+      "title": "Jinx Premium Dog Food",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760062",
+      "title": "Dip de Hummus Sabra",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061914743",
+      "title": "Hatfield Pork Loin Tenderloin Or Pork Loin Filet",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760179",
+      "title": "Pasta De Cecco",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061916667",
+      "title": "Filippo Berio Olive Oil",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061916509",
+      "title": "Stevia In The Raw Zero Calorie Sweetener",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061916585",
+      "title": "Zoup! Bone Broth",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061916793",
+      "title": "Dunkin' or Donut Shop K-Cup Coffee",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760548",
+      "title": "Detergente para la Ropa Seventh Generation",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061913406",
+      "title": "Publix Lean Boneless Pork Loin",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061918150",
+      "title": "Pit Boss Hardwood Lump Charcoal",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760579",
+      "title": "Detergente Líquido para la Ropa Purex",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061918313",
+      "title": "Gerber Baby Snacks",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760543",
+      "title": "Papel Higiénico Charmin Essentials",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760409",
+      "title": "Crema Agria Fage",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061917703",
+      "title": "Cooked Perfect Meatballs",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061917615",
+      "title": "Tyson Breaded Chicken Strips",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -137,6 +186,13 @@
     {
       "id": "1061917773",
       "title": "Gorton's Shrimp",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061914261",
+      "title": "Margaritaville Shrimp Appetizers",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -163,15 +219,43 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061916146",
-      "title": "Sabra Hummus",
+      "id": "1061760568",
+      "title": "Detergente para la Ropa Xtra",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
     },
     {
-      "id": "1061914261",
-      "title": "Margaritaville Shrimp Appetizers",
+      "id": "1061759793",
+      "title": "Tiras de Pollo Perdue Short Cuts",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760650",
+      "title": "Sal o Especias Olde Thompson",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061916812",
+      "title": "Kraft Mayo Mayonnaise Or Miracle Whip Dressing",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061916547",
+      "title": "Twinings of London Tea Bags",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061916108",
+      "title": "Publix Sweet & Spicy Chili Boneless Wings",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -179,6 +263,34 @@
     {
       "id": "1061916528",
       "title": "Oroweat Whole Grain Bread",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061916146",
+      "title": "Sabra Hummus",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061918354",
+      "title": "Pure Life Purified Water",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1062777120",
+      "title": "Chateau Ste. Michelle Indian Wells Wine",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1062777113",
+      "title": "Windfinder Cabernet Sauvignon Wine",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -198,78 +310,8 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061760639",
-      "title": "Rollitos de Pizza Totino's",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061759757",
-      "title": "Tocino Jimmy Dean",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760407",
-      "title": "Pizza Red Baron",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061916547",
-      "title": "Twinings of London Tea Bags",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061916812",
-      "title": "Kraft Mayo Mayonnaise Or Miracle Whip Dressing",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061916108",
-      "title": "Publix Sweet & Spicy Chili Boneless Wings",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760548",
-      "title": "Detergente para la Ropa Seventh Generation",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760650",
-      "title": "Sal o Especias Olde Thompson",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1062777113",
-      "title": "Windfinder Cabernet Sauvignon Wine",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1062777120",
-      "title": "Chateau Ste. Michelle Indian Wells Wine",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061918354",
-      "title": "Pure Life Purified Water",
+      "id": "1061917096",
+      "title": "Guy Fieri's Flavortown Popcorn",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -282,8 +324,8 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061917096",
-      "title": "Guy Fieri's Flavortown Popcorn",
+      "id": "1062767856",
+      "title": "Vino Cabernet Sauvignon Windfinder",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -296,8 +338,8 @@
       "savings": "BOGO"
     },
     {
-      "id": "1062767856",
-      "title": "Vino Cabernet Sauvignon Windfinder",
+      "id": "1061915603",
+      "title": "Panera Bread Salad Dressing",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -305,13 +347,6 @@
     {
       "id": "1061759482",
       "title": "Lomo de Cerdo Magro Deshuesado Publix",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061915603",
-      "title": "Panera Bread Salad Dressing",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -331,22 +366,29 @@
       "savings": "BOGO"
     },
     {
+      "id": "1061760407",
+      "title": "Pizza Red Baron",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760639",
+      "title": "Rollitos de Pizza Totino's",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061759757",
+      "title": "Tocino Jimmy Dean",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
       "id": "1061916833",
       "title": "Nature's Own Honey Wheat Bread",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061916509",
-      "title": "Stevia In The Raw Zero Calorie Sweetener",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061916667",
-      "title": "Filippo Berio Olive Oil",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -361,6 +403,13 @@
     {
       "id": "1061917865",
       "title": "Red Baron Pizza",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1063060540",
+      "title": "Airborne",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -408,27 +457,6 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061760586",
-      "title": "Solución de Electrólitos Pedialyte",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760409",
-      "title": "Crema Agria Fage",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760125",
-      "title": "Caldo College Inn",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
       "id": "1061916646",
       "title": "College Inn Broth",
       "brand": null,
@@ -436,8 +464,15 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061916585",
-      "title": "Zoup! Bone Broth",
+      "id": "1061760586",
+      "title": "Solución de Electrólitos Pedialyte",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760125",
+      "title": "Caldo College Inn",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -485,20 +520,6 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061917152",
-      "title": "Milton's Gourmet Crackers",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760278",
-      "title": "Tiritas de Plátano Chifles",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
       "id": "1061760339",
       "title": "Platanitos Fritos Mariquitas",
       "brand": null,
@@ -520,13 +541,6 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061760145",
-      "title": "Mayonesa Kraft Mayo",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
       "id": "1061760630",
       "title": "Garbanzos Orgánicos Rienzi",
       "brand": null,
@@ -534,15 +548,15 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061759746",
-      "title": "Filete de Cerdo Hatfield",
+      "id": "1061760588",
+      "title": "Bandejas Handi-foil",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
     },
     {
-      "id": "1061759666",
-      "title": "Vegetales Glory Foods",
+      "id": "1061918268",
+      "title": "Handi-foil Pans",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -562,8 +576,8 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061760588",
-      "title": "Bandejas Handi-foil",
+      "id": "1061759684",
+      "title": "Mejillones Marinados Publix",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -576,36 +590,36 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061759684",
-      "title": "Mejillones Marinados Publix",
+      "id": "1061917152",
+      "title": "Milton's Gourmet Crackers",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
     },
     {
-      "id": "1061918268",
-      "title": "Handi-foil Pans",
+      "id": "1061759666",
+      "title": "Vegetales Glory Foods",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
     },
     {
-      "id": "1061760389",
-      "title": "Pretzels Suaves Superpretzel",
+      "id": "1061760145",
+      "title": "Mayonesa Kraft Mayo",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
     },
     {
-      "id": "1061760433",
-      "title": "Albóndigas Cooked Perfect",
+      "id": "1061759746",
+      "title": "Filete de Cerdo Hatfield",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
     },
     {
-      "id": "1061916567",
-      "title": "Snack Pack Pudding",
+      "id": "1061760278",
+      "title": "Tiritas de Plátano Chifles",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -618,8 +632,22 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061760417",
-      "title": "Bocaditos de Huevo Greenfield",
+      "id": "1061760433",
+      "title": "Albóndigas Cooked Perfect",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760389",
+      "title": "Pretzels Suaves Superpretzel",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061916567",
+      "title": "Snack Pack Pudding",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -632,6 +660,13 @@
       "savings": "BOGO"
     },
     {
+      "id": "1061760417",
+      "title": "Bocaditos de Huevo Greenfield",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
       "id": "1061759647",
       "title": "Aperitivos de Camarón Margaritaville",
       "brand": null,
@@ -639,64 +674,8 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061917703",
-      "title": "Cooked Perfect Meatballs",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760335",
-      "title": "Agua de Coco Vita Coco",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1062767928",
-      "title": "Vino Pinot Grigio Vino Dell'Amicizia",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061759507",
-      "title": "Periphery Cabernet Sauvignon Wine",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061759473",
-      "title": "Champán Brut Chateau Elysees",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061759440",
-      "title": "Vino Cabernet Sauvignon King Stag",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760642",
-      "title": "Mezcla de Merienda Chex Mix",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061917115",
-      "title": "Maison Perrier Sparkling Water",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760285",
-      "title": "Meriendas para Fiesta Frito Lay",
+      "id": "1064516080",
+      "title": "Dip para Vegetales Marzetti",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -709,8 +688,71 @@
       "savings": "BOGO"
     },
     {
+      "id": "1062777143",
+      "title": "Vino Dell'Amicizia Pinot Grigio Wine",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061759440",
+      "title": "Vino Cabernet Sauvignon King Stag",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1062767928",
+      "title": "Vino Pinot Grigio Vino Dell'Amicizia",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760632",
+      "title": "Agua Purificada Pure Life",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061759473",
+      "title": "Champán Brut Chateau Elysees",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061759507",
+      "title": "Periphery Cabernet Sauvignon Wine",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760335",
+      "title": "Agua de Coco Vita Coco",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
       "id": "1061913377",
       "title": "Chateau Elysees Brut Champagne",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061917115",
+      "title": "Maison Perrier Sparkling Water",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760152",
+      "title": "Bebida de Yogur Ricky Joy",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -730,43 +772,15 @@
       "savings": "BOGO"
     },
     {
-      "id": "1062777143",
-      "title": "Vino Dell'Amicizia Pinot Grigio Wine",
+      "id": "1061760285",
+      "title": "Meriendas para Fiesta Frito Lay",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
     },
     {
-      "id": "1061760152",
-      "title": "Bebida de Yogur Ricky Joy",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1064516080",
-      "title": "Dip para Vegetales Marzetti",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760632",
-      "title": "Agua Purificada Pure Life",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760141",
-      "title": "Café en Tazas K-Cup Dunkin' o Donut Shop",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760298",
-      "title": "Dulces Sour Patch Kids",
+      "id": "1061760642",
+      "title": "Mezcla de Merienda Chex Mix",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -779,43 +793,8 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061760596",
-      "title": "Comida para Gatos Nutrish",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
       "id": "1061760532",
       "title": "Carbón de Madera en Trozos Pit Boss",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760537",
-      "title": "Detergente para el Lavaplatos Finish",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061917171",
-      "title": "Sour Patch Kids Candy",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760568",
-      "title": "Detergente para la Ropa Xtra",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760534",
-      "title": "Aerosol Repelente de Insectos Repel",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -828,22 +807,22 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061760262",
-      "title": "Meriendas de Fruta Betty Crocker",
+      "id": "1061760571",
+      "title": "Platos o Tazones Desechables Hefty",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
     },
     {
-      "id": "1061760257",
-      "title": "Galletas Saladas Rellenas Ritz",
+      "id": "1061760537",
+      "title": "Detergente para el Lavaplatos Finish",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
     },
     {
-      "id": "1061760644",
-      "title": "Bistec de Jamón Smithfield Anytime Favorites",
+      "id": "1061760596",
+      "title": "Comida para Gatos Nutrish",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -856,92 +835,8 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061760451",
-      "title": "Paletas de Helado Weight Watchers",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061918222",
-      "title": "Seventh Generation Laundry Detergent",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760397",
-      "title": "Crema de Leche de Avena Planet Oat",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061916739",
-      "title": "General Mills Cheerios Cereal,",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760156",
-      "title": "Aceite de Oliva Filippo Berio",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1062767883",
-      "title": "Cerveza Sweetwater Brewing Company Paquete de 12",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760161",
-      "title": "Cereal General Mills Cheerios",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760191",
-      "title": "Pan de Trigo con Miel Nature's Own",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061759766",
-      "title": "Dip de Queso Queso-Melt",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760238",
-      "title": "Aceite de Oliva Importado Pompeian",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061760571",
-      "title": "Platos o Tazones Desechables Hefty",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061918337",
-      "title": "Rienzi Organic Chick Peas",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
-    },
-    {
-      "id": "1061918150",
-      "title": "Pit Boss Hardwood Lump Charcoal",
+      "id": "1061760534",
+      "title": "Aerosol Repelente de Insectos Repel",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -954,6 +849,90 @@
       "savings": "BOGO"
     },
     {
+      "id": "1061759766",
+      "title": "Dip de Queso Queso-Melt",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061918222",
+      "title": "Seventh Generation Laundry Detergent",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760298",
+      "title": "Dulces Sour Patch Kids",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760644",
+      "title": "Bistec de Jamón Smithfield Anytime Favorites",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061916739",
+      "title": "General Mills Cheerios Cereal,",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061918337",
+      "title": "Rienzi Organic Chick Peas",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760238",
+      "title": "Aceite de Oliva Importado Pompeian",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760262",
+      "title": "Meriendas de Fruta Betty Crocker",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760451",
+      "title": "Paletas de Helado Weight Watchers",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760141",
+      "title": "Café en Tazas K-Cup Dunkin' o Donut Shop",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760161",
+      "title": "Cereal General Mills Cheerios",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760156",
+      "title": "Aceite de Oliva Filippo Berio",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
       "id": "1061760636",
       "title": "Salsa para Pasta Botticelli",
       "brand": null,
@@ -961,8 +940,43 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061759793",
-      "title": "Tiras de Pollo Perdue Short Cuts",
+      "id": "1061760191",
+      "title": "Pan de Trigo con Miel Nature's Own",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760397",
+      "title": "Crema de Leche de Avena Planet Oat",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061917171",
+      "title": "Sour Patch Kids Candy",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1062767883",
+      "title": "Cerveza Sweetwater Brewing Company Paquete de 12",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760257",
+      "title": "Galletas Saladas Rellenas Ritz",
+      "brand": null,
+      "category": "Weekly ad",
+      "savings": "BOGO"
+    },
+    {
+      "id": "1061760034",
+      "title": "Alitas de Pollo Deshuesadas con Chile Dulce y Picante Publix",
       "brand": null,
       "category": "Weekly ad",
       "savings": "BOGO"
@@ -989,28 +1003,56 @@
       "savings": "BOGO"
     },
     {
-      "id": "1061760034",
-      "title": "Alitas de Pollo Deshuesadas con Chile Dulce y Picante Publix",
-      "brand": null,
-      "category": "Weekly ad",
-      "savings": "BOGO"
+      "id": "082408d6-2774-4f68-afd6-65cd7b5cdcfa",
+      "title": "Buy any ONE (1) Coca-Cola Product 20-oz bot. and Get any ONE (1) Dasani 20-oz or Smartwater 20-oz Free (excludes Dr Pepper)",
+      "brand": "Coca-Cola",
+      "category": "Digital coupon",
+      "savings": "Free with purchase"
     },
     {
-      "id": "7e0f0263-6c58-450b-a74d-fe3c5113a593",
+      "id": "e528000b-fc4f-4e18-8102-220b148a18a3",
       "title": "Buy any ONE (1) Dasani or Smartwater 20-oz and Get ONE (1) FREE",
       "brand": "Dasani or Smartwater",
       "category": "Digital coupon",
       "savings": "Buy 1 Get 1 Free"
     },
     {
-      "id": "a9f15ab5-d887-4b2a-a57b-736c3d689a4c",
+      "id": "5791a25d-ab7a-4c88-8cce-f342866a4850",
+      "title": "Buy any ONE (1) Mountain Dew Branded 20-oz and Get ONE (1) FREE",
+      "brand": "Mountain Dew",
+      "category": "Digital coupon",
+      "savings": "Buy 1 Get 1 Free"
+    },
+    {
+      "id": "047f1a2c-076c-4023-b993-cd94df051a77",
+      "title": "Buy any ONE (1) 20oz MOUNTAIN DEW product and Get ONE (1) DORITOS Single 3.25 oz FREE  (excludes Dr. Pepper)",
+      "brand": "MOUNTAIN DEW, DORITOS",
+      "category": "Digital coupon",
+      "savings": "Free with purchase"
+    },
+    {
+      "id": "f17ebfa1-8a67-43eb-abdc-58ced0e52c0c",
+      "title": "Buy any ONE (1) Pacific Foods® Broth or Stock and get ONE (1) FREE",
+      "brand": "Pacific Foods",
+      "category": "Digital coupon",
+      "savings": "Buy 1 Get 1 Free"
+    },
+    {
+      "id": "a6b4a292-119c-4130-98b5-db9c783b7b8c",
       "title": "Buy any ONE (1) Pepsi 20oz and get ONE (1) Pepsi Zero Sugar 20oz or Diet Pepsi 20oz Free",
       "brand": "Pepsi & Pepsi Zero Sugar",
       "category": "Digital coupon",
       "savings": "Free with purchase"
     },
     {
-      "id": "e7aa4c0e-2610-457b-829e-1b4909d72505",
+      "id": "d2af8d1e-e631-4730-a03e-8a217d8138e9",
+      "title": "Buy any ONE (1) Pure Leaf Tea 18.5-oz and Get ONE (1) FREE",
+      "brand": "Pure Leaf",
+      "category": "Digital coupon",
+      "savings": "Buy 1 Get 1 Free"
+    },
+    {
+      "id": "71028675-501e-4b29-a50f-ad7a9637bae9",
       "title": "Buy any ONE (1) Smartwater 12oz 8pk, get ONE (1) Smartwater 12oz 8pk FREE",
       "brand": "smartwater",
       "category": "Digital coupon",
