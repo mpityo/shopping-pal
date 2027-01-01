@@ -39,6 +39,7 @@ let lastTab = 'list';
 /** When the ad was last pulled from this phone, so automatic tries are spaced. */
 let lastAdTry = 0;
 const AD_RETRY_MS = 30 * 60_000;
+const AD_REREAD_MS = 10 * 60_000;
 
 const ctx = {
   route: 'list',
@@ -545,6 +546,7 @@ sync.startLive().then((opened) => {
 });
 
 // The List shows a deals row; the toast that used to cover the page is gone.
+let lastAdRead = Date.now();
 loadDeals().then((feed) => {
   ctx.deals = betterFeed(feed, pulledAd());
   render();
@@ -557,8 +559,24 @@ function retryAd() {
   ctx.refreshAd({ quiet: true });
 }
 
+/**
+ * An installed app can stay open for days, so the ad read at startup goes
+ * old. Read it again whenever the app comes back to the front.
+ */
+async function rereadAd() {
+  if (Date.now() - lastAdRead > AD_REREAD_MS) {
+    lastAdRead = Date.now();
+    const feed = betterFeed(ctx.deals, await loadDeals());
+    if (feed.updated !== ctx.deals.updated) {
+      ctx.deals = feed;
+      renderRemote();
+    }
+  }
+  retryAd();
+}
+
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && lastAdTry) retryAd();
+  if (document.visibilityState === 'visible') rereadAd();
 });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
@@ -576,7 +594,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 /**
  * A new deploy installs in the background and waits, so the page never runs
  * a mix of two versions. Offer the swap rather than forcing it: reloading
- * mid-aisle would throw away whatever was being typed.
+ * mid-aisle would throw away whatever was being typed. The offer is easy to
+ * miss, so a version still waiting also swaps in when the app is put away or
+ * next opened, as long as nothing is being typed and no sheet is open.
  */
 function watchForUpdates(registration) {
   let reloading = false;
@@ -593,7 +613,12 @@ function watchForUpdates(registration) {
       onAction: () => worker.postMessage('skip-waiting'),
     });
   };
-  if (registration.waiting && navigator.serviceWorker.controller) offer(registration.waiting);
+  const swapQuietly = () => {
+    if (!registration.waiting || !navigator.serviceWorker.controller || busy()) return false;
+    registration.waiting.postMessage('skip-waiting');
+    return true;
+  };
+  if (!swapQuietly() && registration.waiting && navigator.serviceWorker.controller) offer(registration.waiting);
   registration.addEventListener('updatefound', () => {
     const worker = registration.installing;
     worker?.addEventListener('statechange', () => {
@@ -603,5 +628,6 @@ function watchForUpdates(registration) {
   // Installed apps can stay open for days; look for a deploy when reopened.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') registration.update().catch(() => {});
+    else swapQuietly();
   });
 }
