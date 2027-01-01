@@ -13,6 +13,13 @@ There never was a refresh in the app. The ad came only from a daily GitHub job. 
 - **A bad pull can't wipe a good ad.** If the daily job gets only coupons while the ad it has is still running, it keeps that ad. Once the ad has ended it doesn't, so old deals are never shown as this week's.
 - The end date comes from the ad itself when it's given, not from a guess.
 
+## Follow-up (Dec 27)
+
+Matt's phone still showed the old ad after the new one was live. The app read the ad only when it started, and an installed app can stay open for days.
+
+- The ad is read again whenever Cartload comes back to the front (at most every 10 minutes).
+- A new version of Cartload that is waiting swaps in when the app is put away or next opened, unless someone is typing or a sheet is open. The four-second Reload offer stays for the rest.
+
 ## Code
 
 - `worker/src/publix-ad.js`: the fetching, moved out of `scripts/fetch-publix-bogos.mjs` and shared by the daily job and the sync server.
