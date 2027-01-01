@@ -48,11 +48,11 @@ const shape = (groups) => groups.map((g) => [g.key, g.label, g.items.map((i) => 
 test('the sorts keep the old groupBy values (plus Newest First), and an unknown value falls back to Aisle', () => {
   assert.deepEqual(
     SORTS.map(([k]) => k),
-    ['dept', 'section', 'person', 'none', 'recent'],
+    ['dept', 'store', 'section', 'person', 'none', 'recent'],
   );
   assert.deepEqual(
     SORTS.map(([, label]) => label),
-    ['Aisle', 'Section', 'Person', 'A to Z', 'Newest First'],
+    ['Aisle', 'Store', 'Section', 'Person', 'A to Z', 'Newest First'],
   );
   assert.equal(sortKey('person'), 'person');
   assert.equal(sortKey('nonsense'), 'dept');
@@ -108,7 +108,7 @@ test('shopping order puts what is left first', () => {
   );
 });
 
-test('in store, the current group is the first with something left, done groups fold', () => {
+test('in store, the current group is the first with something left, and every group stays in place', () => {
   const plan = inStorePlan(
     groupEntries(
       entries.map((e) => (e.dept === 'produce' ? { ...e, checked: true } : e)),
@@ -118,12 +118,8 @@ test('in store, the current group is the first with something left, done groups 
   );
   assert.equal(plan.current.key, 'dairy');
   assert.deepEqual(
-    plan.rest.map((g) => g.key),
-    ['pantry', 'other'],
-  );
-  assert.deepEqual(
-    plan.done.map((g) => [g.key, g.picked]),
-    [['produce', 2]],
+    plan.groups.map((g) => [g.key, g.left]),
+    [['produce', 0], ['dairy', 2], ['pantry', 1], ['other', 1]],
   );
 });
 
@@ -139,8 +135,7 @@ test('in store, the current group lists what is left before what is picked up', 
 test('with everything picked up there is no current group', () => {
   const plan = inStorePlan(groupEntries(entries.map((e) => ({ ...e, checked: true })), 'dept', ctx));
   assert.equal(plan.current, null);
-  assert.equal(plan.rest.length, 0);
-  assert.equal(plan.done.length, 4);
+  assert.equal(plan.groups.length, 4);
 });
 
 test('the Start Shopping card counts items, aisles, deals and picked', () => {

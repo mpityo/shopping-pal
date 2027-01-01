@@ -6,48 +6,51 @@ import { lastRemoteCheck } from '../presence.js';
 import { addBox } from './add-box.js';
 import { entryRow, sortControl, groupContext } from './list.js';
 import { actionSheet } from './sheet.js';
-import { dealsByItem, dealsHere, dealHere } from './deal-info.js';
-import { openItemSheet } from './item-sheet.js';
+import { markedEntries, storeFilter, storeChips, filterLabel, elsewhereLine } from './store-marks.js';
+import { forStore } from '../stores.js';
+import { openItemSheet, removeWithUndo } from './item-sheet.js';
 import { storeChip } from './store-picker.js';
 
 /**
  * In-store mode (spec 06, route #/list?shop): the List with everything but
  * checking and adding stripped away, on the dark rubber surface.
  *
- * The group you're in is the first one with something left, open with an
- * accent outline. The others are under Still to Get, each tap to open, and
- * finished ones fold into a line. Add an item sits at the bottom, in thumb
- * reach.
+ * Spec 24: every group stays open and in place, done or not; the one you're
+ * in has the accent outline. The chips show one store's items at a time, or
+ * all of them. Each row's ⋯ (or a long press, or a swipe) takes it off the
+ * list. Add an item sits at the bottom, in thumb reach.
  */
-
-/** Groups opened by hand (Still to Get, or a finished one reopened), by key. */
-const opened = new Set();
-let openedSort = null;
-
 export function renderInStore(ctx) {
-  const prefs = store.getState().prefs;
-  const sort = sortKey(prefs.groupBy);
-  if (openedSort !== sort) {
-    opened.clear();
-    openedSort = sort;
-  }
-  const entries = store.listEntries();
-  const deals = dealsByItem(ctx.deals);
+  const sort = sortKey(store.getState().prefs.groupBy);
+  const entries = markedEntries(ctx);
   const picked = entries.filter((e) => e.checked).length;
-  const plan = inStorePlan(groupEntries(entries, sort, groupContext()), sort);
+  const filter = storeFilter(entries);
+  const view = forStore(entries, filter, { oneBlock: sort === 'store' });
+  const shownPicked = view.shown.filter((e) => e.checked).length;
+  const blocks = view.blocks.map((b) => ({ ...b, plan: inStorePlan(groupEntries(b.entries, sort, groupContext()), sort) }));
+  const current = blocks.find((b) => b.plan.current)?.plan.current ?? null;
 
-  // Deals count only at the store they're for (spec 19).
-  const here = dealsHere(ctx);
-  const dealFor = (id) => {
-    const d = deals.get(id);
-    return dealHere(d, ctx.deals) ? d : null;
-  };
-  // Spec 19: in a group you're not standing in, a long press offers Move to This Aisle.
-  const hold = (g) =>
-    sort === 'dept' && plan.current && g !== plan.current ? (entry) => moveHere(ctx, entry, plan.current) : null;
-  const rows = (g) =>
-    g.items.map((entry) =>
-      entryRow(ctx, entry, { deal: dealFor(entry.id), sort, dealsHere: here, onHold: hold(g) }),
+  // Spec 19: in a group you're not standing in, the menu offers Move to This Aisle.
+  const hold = (g) => (entry) =>
+    rowMenu(ctx, entry, sort === 'dept' && current && g.key !== current.key ? current : null);
+  const group = (g) =>
+    h(
+      'section',
+      {
+        class: `ios-group store-group${g === current ? ' store-group--current' : ''}`,
+        'aria-label': g === current ? `${g.label}, the aisle you're in` : g.label,
+      },
+      h(
+        'div',
+        { class: 'store-group__head' },
+        h('h3', {}, g.label),
+        h('span', { class: 'num' }, g.left ? `${g.left} left` : 'Done'),
+      ),
+      h(
+        'ul',
+        { class: 'store-group__rows' },
+        g.items.map((entry) => entryRow(ctx, entry, { sort, swipe: true, filter, onHold: hold(g) })),
+      ),
     );
 
   return h(
@@ -66,7 +69,11 @@ export function renderInStore(ctx) {
         { class: 'store-head__title' },
         h('h2', {}, 'In Store'),
         h('div', { class: 'store-head__store' }, storeChip(ctx)),
-        h('div', { class: 'store-head__sub num' }, entries.length ? storeCount(entries.length - picked, picked) : 'Nothing on the list'),
+        h(
+          'div',
+          { class: 'store-head__sub num' },
+          view.shown.length ? storeCount(view.shown.length - shownPicked, shownPicked) : 'Nothing to get here',
+        ),
       ),
       h(
         'button',
@@ -74,69 +81,20 @@ export function renderInStore(ctx) {
           class: 'cap cap--accent',
           type: 'button',
           disabled: picked === 0,
-          onClick: () => finish(ctx, picked, entries.length),
+          onClick: () => finish(ctx, entries),
         },
         'Finish',
       ),
     ),
 
+    storeChips(entries, filter),
     entries.length ? sortControl(sort) : null,
 
-    plan.current
-      ? h(
-          'section',
-          { class: 'ios-group store-current', 'aria-label': `${plan.current.label}, the aisle you're in` },
-          h(
-            'div',
-            { class: 'store-current__head' },
-            h('h3', {}, plan.current.label),
-            h('span', { class: 'num' }, `${plan.current.left} left`),
-          ),
-          h('ul', { class: 'store-current__rows' }, rows(plan.current)),
-        )
-      : entries.length
-        ? h(
-            'div',
-            { class: 'store-all-done' },
-            h('h3', {}, 'Everything’s picked up'),
-            h(
-              'button',
-              { class: 'btn btn--primary', type: 'button', onClick: () => finish(ctx, picked, entries.length) },
-              'Finish',
-            ),
-          )
-        : h('div', { class: 'store-all-done' }, h('p', {}, 'Add something below.')),
+    !entries.length ? h('div', { class: 'store-all-done' }, h('p', {}, 'Add something below.')) : null,
+    entries.length && !current ? allDone(ctx, entries, view, filter) : null,
 
-    plan.rest.length
-      ? [
-          h('h3', { class: 'ios-head' }, 'Still to Get'),
-          h(
-            'ul',
-            { class: 'ios-group store-rest' },
-            plan.rest.map((g) => groupToggle(ctx, g, `${g.left} left`, rows)),
-          ),
-        ]
-      : null,
-
-    plan.done.length
-      ? h(
-          'ul',
-          { class: 'store-done' },
-          plan.done.map((g) =>
-            opened.has(g.key)
-              ? h('li', { class: 'ios-group store-done__open' }, groupToggle(ctx, g, `${g.picked} picked up`, rows))
-              : h(
-                  'li',
-                  {},
-                  h(
-                    'button',
-                    { class: 'store-done__line', type: 'button', onClick: () => toggle(ctx, g.key) },
-                    `${g.label} done · ${g.picked} picked up`,
-                  ),
-                ),
-          ),
-        )
-      : null,
+    blocks.map((b) => [b.label ? h('h3', { class: 'store-block' }, b.label) : null, b.plan.groups.map(group)]),
+    current ? elsewhereLine(view.elsewhere) : null,
 
     h(
       'div',
@@ -147,56 +105,44 @@ export function renderInStore(ctx) {
   );
 }
 
+/** Nothing left here: on to the other stores if they have something, or Finish. */
+function allDone(ctx, entries, view, filter) {
+  return h(
+    'div',
+    { class: 'store-all-done' },
+    h('h3', {}, filter === 'all' ? 'Everything’s picked up' : `Nothing left for ${filterLabel(filter, entries)}`),
+    view.elsewhere
+      ? elsewhereLine(view.elsewhere)
+      : h('button', { class: 'btn btn--primary', type: 'button', onClick: () => finish(ctx, entries) }, 'Finish'),
+  );
+}
+
 /**
- * Fix an aisle from the store (spec 19): the item moves to the department
- * you're standing in, for good, as the item sheet's Aisle does. Undo puts it back.
+ * A row's ⋯ or long press: take it off the list, or fix its aisle from the
+ * store (spec 19). A move is for good, as the item sheet's Aisle is, with Undo.
  */
-function moveHere(ctx, entry, current) {
+function rowMenu(ctx, entry, current) {
   const item = store.itemById(entry.id);
   if (!item) return;
   actionSheet(
     [
-      {
-        label: `Move to This Aisle · ${current.label}`,
-        onSelect: () => {
-          const before = { dept: item.dept, deptSet: item.deptSet ?? false };
-          store.updateItem(item.id, { dept: current.key, deptSet: true });
-          toast(`${item.name} is in ${current.label} from now on`, {
-            action: 'Undo',
-            onAction: () => store.updateItem(item.id, before),
-          });
-        },
-      },
+      current
+        ? {
+            label: `Move to This Aisle · ${current.label}`,
+            onSelect: () => {
+              const before = { dept: item.dept, deptSet: item.deptSet ?? false };
+              store.updateItem(item.id, { dept: current.key, deptSet: true });
+              toast(`${item.name} is in ${current.label} from now on`, {
+                action: 'Undo',
+                onAction: () => store.updateItem(item.id, before),
+              });
+            },
+          }
+        : null,
       { label: 'Details', onSelect: () => openItemSheet(ctx, item.id, { mode: 'list' }) },
+      { label: 'Remove from List', danger: true, onSelect: () => removeWithUndo(item.id) },
     ],
     { label: item.name },
-  );
-}
-
-function toggle(ctx, key) {
-  if (opened.has(key)) opened.delete(key);
-  else opened.add(key);
-  ctx.rerender({ focus: null });
-}
-
-function groupToggle(ctx, g, note, rows) {
-  const isOpen = opened.has(g.key);
-  return h(
-    'li',
-    { class: `store-group${isOpen ? ' is-open' : ''}` },
-    h(
-      'button',
-      {
-        class: 'ios-row ios-row--button store-group__toggle',
-        type: 'button',
-        'aria-expanded': String(isOpen),
-        onClick: () => toggle(ctx, g.key),
-      },
-      h('span', { class: 'ios-row__label' }, g.label),
-      h('span', { class: 'ios-row__value num' }, note),
-      h('span', { class: 'chev', 'aria-hidden': 'true' }, isOpen ? '⌄' : '›'),
-    ),
-    isOpen ? h('ul', { class: 'store-group__rows' }, rows(g)) : null,
   );
 }
 
@@ -227,11 +173,12 @@ function shopperName(by) {
  * Finish (spec 19) asks nothing: it saves the trip (date, store, what was
  * checked), leaves the store, and says plainly what happened, with Undo.
  */
-function finish(ctx, picked, total) {
-  const trip = store.finishTrip();
+function finish(ctx, entries) {
+  const at = new Map(entries.map((e) => [e.id, e.at]));
+  const trip = store.finishTrip(new Date(), (e) => at.get(e.id));
   ctx.leaveShopping();
   if (!trip) return;
-  toast(finishLine(picked, total), {
+  toast(finishLine(trip.items.length, entries.length), {
     action: 'Undo',
     onAction: () => store.undoFinish(trip.id),
   });

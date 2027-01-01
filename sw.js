@@ -29,6 +29,7 @@ const SHELL = [
   'assets/js/deal-match.js',
   'assets/js/stores.js',
   'assets/js/views/store-picker.js',
+  'assets/js/views/store-marks.js',
   'assets/js/receipts.js',
   'assets/js/ocr.js',
   'assets/js/pdf.js',

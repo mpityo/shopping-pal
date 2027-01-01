@@ -16,7 +16,7 @@ const listeners = new Set();
 
 const defaultState = () => ({
   version: 1,
-  /** id -> { qty, note, checked, addedAt, updatedAt, by?, checkedBy? } (by: person ids, spec 13) */
+  /** id -> { qty, note, checked, addedAt, updatedAt, by?, checkedBy?, store? } (by: person ids, spec 13; store: a chain's name, '' for any, spec 24) */
   list: {},
   /** id -> timestamp, so a removal on one phone is not undone by another */
   listRemoved: {},
@@ -72,6 +72,8 @@ const defaultState = () => ({
     lastSeenDeals: null,
     /** The store this phone is shopping (spec 10). Per phone: one of you can be at Publix, the other at Walmart. */
     storeId: S.HOME_STORE.id,
+    /** The store chip in use on the List and in the store (spec 24): a chainKey, or 'all'. */
+    storeFilter: 'all',
     /** In-store mode is open on this phone (spec 06): reopening the app goes back to it. */
     inStore: false,
     /** The ad whose "regulars are BOGO" row was dismissed on the List. */
@@ -190,12 +192,40 @@ export function currentStore() {
 
 export function setCurrentStore(id) {
   if (!stores().some((s) => s.id === id)) return;
-  state.prefs = { ...state.prefs, storeId: id };
+  useStore(id);
   emit();
 }
 
-/** Adds a store and makes it this phone's. Returns its id. */
-export function addStore({ name, place = '', lat = null, lng = null }) {
+/** This phone shops `id`; if one store's items are showing, they follow it (spec 24). */
+function useStore(id) {
+  const filter = state.prefs.storeFilter;
+  const follow = filter && filter !== 'all' ? S.chainKey(S.findStore(state.deptOverrides, id).name) : 'all';
+  state.prefs = { ...state.prefs, storeId: id, storeFilter: follow };
+}
+
+/**
+ * Show one store's items (spec 24), or 'all'. Picking a store also walks the
+ * aisles in its order. A chain you have no store for yet (Publix, from its ad)
+ * is added, with an id made from its name so two phones make the same one.
+ */
+export function setStoreFilter(key, name = '') {
+  if (key === 'all') {
+    setPref('storeFilter', 'all');
+    return;
+  }
+  const same = (s) => S.chainKey(s.name) === key;
+  let to = same(currentStore()) ? currentStore() : stores().find(same);
+  if (!to) {
+    const id = key.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'store';
+    state.deptOverrides[S.storeKey(id)] = { name: name || key, at: Date.now() };
+    to = { id };
+  }
+  state.prefs = { ...state.prefs, storeFilter: key, storeId: to.id };
+  emit();
+}
+
+/** Adds a store and, unless `use` is false, makes it this phone's. Returns its id. */
+export function addStore({ name, place = '', lat = null, lng = null, use = true }) {
   const clean = String(name ?? '').trim();
   if (!clean) return null;
   const id = S.newStoreId(clean);
@@ -203,7 +233,7 @@ export function addStore({ name, place = '', lat = null, lng = null }) {
   if (place.trim()) record.place = place.trim();
   if (lat != null && lng != null) Object.assign(record, { lat, lng });
   state.deptOverrides[S.storeKey(id)] = record;
-  state.prefs = { ...state.prefs, storeId: id };
+  if (use) useStore(id);
   emit();
   return id;
 }
@@ -224,7 +254,7 @@ export function removeStore(id) {
   if (id === S.HOME_STORE.id) return;
   delete state.deptOverrides[S.storeKey(id)];
   for (const k of S.routeKeys(state.deptOverrides, id)) delete state.deptOverrides[k];
-  if (state.prefs.storeId === id) state.prefs = { ...state.prefs, storeId: S.HOME_STORE.id };
+  if (state.prefs.storeId === id) state.prefs = { ...state.prefs, storeId: S.HOME_STORE.id, storeFilter: 'all' };
   emit();
 }
 
@@ -324,6 +354,19 @@ export function setEntryPerson(id, person) {
   emit();
 }
 
+/**
+ * The store something is for (spec 24), '' for any. Like its aisle, it sticks
+ * to the item for next time; a BOGO still sends that week's to the ad's store.
+ */
+export function setEntryStore(id, name) {
+  const entry = state.list[id];
+  if (entry) {
+    entry.store = name || '';
+    entry.updatedAt = Date.now();
+  }
+  updateItem(id, { store: name || null });
+}
+
 export function uncheckAll() {
   const now = Date.now();
   for (const entry of Object.values(state.list)) {
@@ -345,14 +388,22 @@ export function clearList() {
  * Archive the checked items as a completed trip. That history is the only
  * source for every trend in Insights, so unchecked items are left on the list
  * rather than silently recorded as bought. Spec 19: the trip says which store
- * it was (the one this phone was shopping), and Finish can be undone.
+ * it was, and Finish can be undone. Spec 24: `storeOf(entry)` names the store
+ * an item was for, so one trip can cover two; the rest came from the store
+ * this phone was shopping.
  */
 let lastFinish = null; // { tripId, entries: { id: list entry } }
 
-export function finishTrip(date = new Date()) {
+export function finishTrip(date = new Date(), storeOf = (e) => e.store) {
   const bought = listEntries().filter((e) => e.checked);
   if (!bought.length) return null;
-  const where = currentStore()?.name || null;
+  const here = currentStore()?.name || null;
+  const boughtAt = (e) => {
+    const key = S.chainKey(storeOf(e));
+    if (!key || key === S.chainKey(here)) return here;
+    return stores().find((s) => S.chainKey(s.name) === key)?.name ?? storeOf(e);
+  };
+  const where = [...new Set(bought.map(boughtAt).filter(Boolean))];
   const trip = {
     id: `trip-${date.getTime()}`,
     date: localDate(date),
@@ -361,9 +412,9 @@ export function finishTrip(date = new Date()) {
       name: e.name,
       qty: e.qty ?? 1,
       dept: e.dept,
-      ...(where ? { store: where } : {}),
+      ...(boughtAt(e) ? { store: boughtAt(e) } : {}),
     })),
-    ...(where ? { stores: [where] } : {}),
+    ...(where.length ? { stores: where } : {}),
   };
   state.trips.push(trip);
   state.trips.sort((a, b) => a.date.localeCompare(b.date));
@@ -1200,7 +1251,7 @@ function pruneTombstones(removed) {
 
 /** Pack the current list into a URL-safe string so it can be texted over. */
 export function encodeList() {
-  const payload = listEntries().map((e) => [e.id, e.qty ?? 1, e.note || '']);
+  const payload = listEntries().map((e) => [e.id, e.qty ?? 1, e.note || '', ...(e.store ? [e.store] : [])]);
   const json = JSON.stringify(payload);
   const bytes = new TextEncoder().encode(json);
   let bin = '';
@@ -1215,13 +1266,14 @@ export function decodeAndApplyList(encoded) {
   const payload = JSON.parse(new TextDecoder().decode(bytes));
   const known = new Set(items().map((i) => i.id));
   let applied = 0;
-  for (const [id, qty, note] of payload) {
+  for (const [id, qty, note, at] of payload) {
     if (!known.has(id)) continue;
     state.list[id] = {
       qty: qty || 1,
       note: note || '',
       checked: false,
       addedAt: Date.now(),
+      ...(at ? { store: String(at) } : {}),
     };
     applied++;
   }

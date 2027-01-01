@@ -1,7 +1,10 @@
 import { h, addedToast, toast } from '../util.js';
 import * as store from '../store.js';
 import { openSheet, confirmSheet } from './sheet.js';
-import { dealsByItem, dealTag, dealLine } from './deal-info.js';
+import { dealsByItem, dealTag, dealLine, dealStore } from './deal-info.js';
+import { markedEntries } from './store-marks.js';
+import { addStoreSheet } from './store-picker.js';
+import { chainKey, chainLabel } from '../stores.js';
 
 /**
  * Tap an item for its sheet (spec 06): quantity, who it's for, a note and the
@@ -43,6 +46,9 @@ export function openItemSheet(ctx, id, { mode = 'list' } = {}) {
   sheet.dialog.addEventListener('close', () => unsubscribe());
   return sheet;
 }
+
+/** The Store menu's last choice; not a name a store could have. */
+const NEW_STORE = '+';
 
 function body(ctx, id, mode, close) {
   const item = store.itemById(id);
@@ -108,6 +114,35 @@ function body(ctx, id, mode, close) {
     store.people().map((p) => h('option', { value: p.id, selected: person === p.id }, p.name)),
   );
 
+  // The store it's for (spec 24): your stores, the ad's, and its own.
+  const at = mode === 'list' && merged ? markedEntries(ctx, [merged])[0].at : item.store || '';
+  const chains = new Map();
+  for (const name of [...store.stores().map((s) => s.name), dealStore(ctx.deals), at]) {
+    if (name && !chains.has(chainKey(name))) chains.set(chainKey(name), chainLabel(store.stores(), name));
+  }
+  const setStore = (name) => {
+    store.setEntryStore(id, name);
+    toast(name ? `${item.name} is for ${name} from now on` : `${item.name} is for any store`);
+  };
+  const storeSelect = h(
+    'select',
+    {
+      id: 'sheet-store',
+      class: 'ios-row__select',
+      'aria-label': 'Store',
+      onChange: (e) => {
+        if (e.target.value !== NEW_STORE) {
+          setStore(e.target.value);
+          return;
+        }
+        close(() => addStoreSheet(ctx, { use: false, onAdded: (name) => setStore(chainLabel(store.stores(), name)) }));
+      },
+    },
+    h('option', { value: '', selected: !at }, 'Any Store'),
+    [...chains].map(([key, label]) => h('option', { value: label, selected: key === chainKey(at) }, label)),
+    h('option', { value: NEW_STORE }, 'Add a Store…'),
+  );
+
   const deptSelect = h(
     'select',
     {
@@ -170,6 +205,7 @@ function body(ctx, id, mode, close) {
         ? h('label', { class: 'ios-row', for: 'sheet-name' }, h('span', { class: 'ios-row__label' }, 'Name'), nameInput)
         : null,
       h('label', { class: 'ios-row', for: 'sheet-for' }, h('span', { class: 'ios-row__label' }, 'For'), forSelect),
+      h('label', { class: 'ios-row', for: 'sheet-store' }, h('span', { class: 'ios-row__label' }, 'Store'), storeSelect),
       h('label', { class: 'ios-row', for: 'sheet-note' }, h('span', { class: 'ios-row__label' }, 'Note'), note),
     ),
 

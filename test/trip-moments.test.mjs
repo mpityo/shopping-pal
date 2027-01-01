@@ -59,7 +59,7 @@ test('Finish saves the store, and Undo puts the trip back on the list', () => {
 test('Finish asks nothing: no confirm sheet in store mode', () => {
   const src = read('assets/js/views/in-store.js');
   assert.doesNotMatch(src, /confirmSheet/);
-  assert.match(src, /finishLine\(picked, total\)/);
+  assert.match(src, /finishLine\(trip\.items\.length, entries\.length\)/);
   assert.match(src, /undoFinish\(trip\.id\)/);
 });
 

@@ -7,6 +7,7 @@
 /** Sort options, as `prefs.groupBy` values (unchanged from Shopping Pal) and their labels. */
 export const SORTS = [
   ['dept', 'Aisle'],
+  ['store', 'Store'],
   ['section', 'Section'],
   ['person', 'Person'],
   ['none', 'A to Z'],
@@ -32,12 +33,15 @@ export function sortButtonLabel(value) {
 const byName = (a, b) => String(a.name).localeCompare(String(b.name));
 /** Newest added first; ties (and entries from before addedAt) A to Z. */
 const byNewest = (a, b) => (Number(b.addedAt) || 0) - (Number(a.addedAt) || 0) || byName(a, b);
-const orderFor = (sort) => (sort === 'recent' ? byNewest : byName);
+/** By Store keeps the order it's given: the store's walk, then A to Z (store.listEntries). */
+const asGiven = () => 0;
+const orderFor = (sort) => (sort === 'recent' ? byNewest : sort === 'store' ? asGiven : byName);
 
 /**
  * Group list entries for a sort.
  *
  *   dept:    by each item's department, in the store's walking order
+ *   store:   by the store it's for (`at`, `atKey`), A to Z, Any Store last (spec 24)
  *   section: by the Notes section, in catalog order (`sections`), new ones last
  *   person:  by who it's for, in household order, with Everyone last
  *   none:    one group, A to Z
@@ -64,6 +68,9 @@ export function groupEntries(entries, sort, { departments = [], sections = [], p
       const dept = departments.find((d) => d.id === entry.dept) ?? fallbackDept;
       if (dept) add(dept.id, dept.name, deptRank.get(dept.id) ?? 999, entry);
       else add('other', 'Other', 999, entry);
+    } else if (sort === 'store') {
+      if (entry.atKey) add(`s:${entry.atKey}`, entry.at, 0, entry);
+      else add('any', 'Any Store', 1000, entry);
     } else if (sort === 'section') {
       const section = entry.section || 'Other';
       add(section, section, sectionRank.get(section) ?? 900, entry);
@@ -99,20 +106,13 @@ export function shoppingOrder(items, sort) {
 }
 
 /**
- * In-store mode's layout of the groups.
- *   current: the first group with something left, or null when all is picked up
- *   rest:    the other groups with something left ("Still to Get")
- *   done:    groups with nothing left, folded into a line each
- * Each group's items are in shopping order.
+ * In-store mode's layout (spec 24): every group stays, open and in walking
+ * order, whether or not it's done. `current` is the first with something
+ * left, or null when all is picked up. Items are in shopping order.
  */
 export function inStorePlan(groups, sort) {
   const ordered = groups.map((g) => ({ ...g, items: shoppingOrder(g.items, sort) }));
-  const current = ordered.find((g) => g.left > 0) ?? null;
-  return {
-    current,
-    rest: ordered.filter((g) => g.left > 0 && g !== current),
-    done: ordered.filter((g) => g.left === 0),
-  };
+  return { groups: ordered, current: ordered.find((g) => g.left > 0) ?? null };
 }
 
 /**
